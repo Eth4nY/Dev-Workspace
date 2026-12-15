@@ -1,0 +1,10 @@
+.venv/
+myenv/
+tmp/
+__pycache__/
+*.pt
+*.pth
+*.safetensors
+.DS_Store
+Thumbs.db
+.env*
