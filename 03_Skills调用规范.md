@@ -1,6 +1,6 @@
 # 03 Skills 调用规范与安装清单
 
-治理更新于 2026-12-15。下文安装清单与验收数据保留 2026-10-31（Asia/Shanghai）的 Mac 审计快照。
+治理更新于 2026-12-15。第 3 至 7 节保留 Codex 在 2026-10-31 的 Mac 审计快照。Antigravity 的安装范围与实测结果见[第 8 节](#8-antigravity-全局技能验收)。
 
 ## 1. 存放位置与适用范围
 
@@ -8,11 +8,17 @@
 
 ### Mac 本地信息，供 Antigravity 派单参考
 
-- Mac 本地技能目录为用户主目录下的 `.codex/skills/`。此路径仅供本机查找，禁止写入项目代码或作为跨端默认值。
+- Codex 本地技能目录为 `~/.codex/skills/`。此路径仅供本机查找，禁止写入项目代码或作为跨端默认值。
 - 以下路径均相对于 Mac 用户主目录。`.agents/skills/` 链接到同一实体目录，跨工作区调用提示位于 `.codex/AGENTS.md`。
 - `.codex/skill-library/` 下的 `sources/` 保存大型仓库源码、许可证和来源审计，不批量注册子技能。`install-manifest.json` 记录新增入口，`validation.json` 汇总验证。
 - 旧技能在修改或改名前完整备份于该库的 `backups/2026-10-31/`。全局技能治理不创建子项目。
 - Windows 办公端与远程节点依据各自宿主配置发现技能。Git 同步工作区不会安装本机技能、复制凭据或开通服务。
+
+### Codex 与 Antigravity 双份隔离维护
+
+- Antigravity App 与 CLI 共用全局技能目录 `~/.gemini/config/skills/`，独立源码库位于 `~/.gemini/config/skill-library/sources/`。合集通过各自的 `catalog.json` 按需读取源码。备份和审计放在同级 `skill-library/` 内，避免参与技能发现。
+- 两端各自保存实体文件，分别升级、备份、验证和回滚。跨端迁移时先核对目标端自定义内容，备份后再复制。检查脚本默认路径、环境变量、目录链接及索引目标，禁止跨端软链接、硬链接和自动覆盖。保留 Codex 原有的 `~/.agents/skills/` 发现链接，不用它作为 Antigravity 的安装目标。
+- Antigravity 默认只扫描一层。本机 `~/.gemini/config/skills.json` 额外扫描 `~/.gemini/config/skills/.system/`，并在顶层 `exclude` 排除旧版 `hatch-pet`。共享目录仍可能提供其他独有技能，更新后须核对实际来源。详见 [Antigravity 发现清单](https://antigravity.google/docs/customization-discovery/)。
 
 ## 2. 默认调用规则
 
@@ -42,6 +48,8 @@ Antigravity-Claude 常规终审只读 `CLAUDE.md`、`Program_01_大项目总纲.
 
 用户可以直接写：`用 $literature-review 做这篇论文的文献综述`；`用 $grill-me 帮我澄清方案`；`用 $aris，选择实验规划子技能，先检查依赖`。
 若某入口未出现在选择器，可要求按实体目录读取对应SKILL.md。新增技能下一轮可发现；未刷新或禁用配置变更后重启Codex。
+
+在 Antigravity 输入框键入 `/` 并选择技能，或直接输入 `/<技能名>` 加任务，例如 `/literature-review 整理这组论文的研究方法`。CLI 用 `/skills` 查看清单，更新后用 `/skills reload` 刷新或新开会话。可用 `agy -p "/skills" --output-format json` 核对 `command.data.skills[].path`。菜单显示与宿主工具、服务授权分别验证。
 
 ## 3. 全部原始清单逐项映射
 
@@ -159,3 +167,22 @@ AERS上游的`skills/69-Paper-WorkFlow`是git子模块，GitHub源码zip不含�
 14个原有用户技能均保留，新增38个入口，合计52个，入口YAML名称无重复。52个入口均可解析；所有新增复制文件哈希一致，集合目录索引与Nature共享引用检查通过。详见用户级skill-library/validation.json。
 
 补充来源：[Paper-WorkFlow](https://github.com/brycewang-stanford/Paper-WorkFlow)、[planning-with-files](https://github.com/OthmanAdi/planning-with-files)。下载审计和回滚记录保存在skill-library；不在Workspace根目录留临时脚本。
+
+## 8. Antigravity 全局技能验收
+
+2026-12-15，Mac，Antigravity CLI 1.5.31。依照 [Agent skills 官方说明](https://antigravity.google/docs/skills/) 校验。
+
+- Codex 当日有 53 个顶层技能。排除 `hatch-pet` 后复制 52 个，另保留并注册 7 个 `.system` 入口。59 个 `SKILL.md` 均有可解析 YAML、唯一且与目录一致的名称、非空描述和正文。CLI 逐项返回本机 Antigravity 副本路径，无重名或 `hatch-pet`。
+- 技能目录 3,573 个文件，改写 18 个文件，指定的 Codex 旧路径残留为零。独立源码库 18 个来源、22,404 个文件，含实体化的 `69-Paper-WorkFlow`。7 份合集索引共 1,775 项，路径与 SHA-256 均通过。两棵副本均无软链接和 `.DS_Store`。
+- 按 CLI 返回的名称、路径、描述以制表符分隔、每项一行，估算每 3 个 UTF-8 字节约 1 Token。迁移入口共 21,816 字节，约 7,272 Token。加上 5 个插件入口共约 8,310 Token。8 个宿主内置入口免计。技能部分低于 20,000 Token，共享预算还包括自定义子代理、工作流和 MCP 工具。此处未测量整个会话开销。
+
+下列正文超过预加载上限 24,000 字节，已保留全文。预加载可能截断尾部，调用时应分段读完。`academic-research-suite` 全文件也超过单次读取的 46,080 字节。
+
+| 技能 | 去除 YAML 后的字节数 |
+| --- | ---: |
+| academic-research-suite | 49,411 |
+| paperclip | 39,471 |
+| skill-creator-advanced | 32,807 |
+| planning-with-files | 24,554 |
+
+原目录备份在 `~/.gemini/config/skill-library/backups/20261215-233353/skills/`。同一库的 `audit-20261215-233353/` 保存 `validation.json`、`cli-discovery.json` 和源文件基线。3 个带 Markdown 围栏的原始评测样本保留原样，内部 JSON 可解析。验证覆盖文件、路由和 CLI 发现，未逐项运行科研流程、宿主专用脚本或外部服务。

@@ -34,7 +34,7 @@ Antigravity-Gemini 维护本总纲。执行与审阅按 [工作区规则](AGENTS
 
 | 当前设备 | 分支 | 最新提交 | 同步状态 | 下一步待办 |
 | --- | --- | --- | --- | --- |
-| MacBook M4 | main | `HEAD` · chore: enable automated agent handoff and tiered review | 本地基线，未配置远端 | Claude 合并终审 GOV-001 与 GOV-002（发“终审待审区”），随后补充背景和目标 |
+| MacBook M4 | main | `HEAD` · docs: record Antigravity skill migration and verification | 本地提交，未配置远端 | Gemini 初审 GOV-003，Claude 合并终审 GOV-001 与 GOV-002（发“终审待审区”），随后补充背景和目标 |
 
 交接前运行 `git status --short --branch` 和 `git log -1 --oneline`。交接消息附实际提交短哈希、验证结果和待办。看板记录所交付的工作提交。
 
@@ -55,6 +55,7 @@ Antigravity-Gemini 维护本总纲。执行与审阅按 [工作区规则](AGENTS
 | --- | --- | --- | --- | --- |
 | 2026-12-15 / GOV-001 | 用户 → Codex | 工作区迁移和治理基线，核对只读备份、两条历史、十个跟踪文件与干净工作树 | 2026-12-15 通过（Gemini） | 待终审 |
 | 2026-12-15 / GOV-002 | Antigravity-Gemini → Codex | [自动流转与分级审批](#当前待审与交接队列)。队列 15 行，2 条历史日志未变，根目录符合白名单，无新增本机路径，UTF-8/LF 与 `git diff --check` 通过，Codex CLI 自动闭环已跑通 | 2026-12-15 通过（Gemini） | 待终审 |
+| 2026-12-15 / GOV-003 | 用户 → Codex | Mac 全局技能迁移与[验收](03_Skills调用规范.md#8-antigravity-全局技能验收)。保留 Codex 原库，CLI 核实 59 个独立入口，1,775 条索引通过，4 个长正文已标记。 | 待初审 | 不适用 |
 
 > 2026-12-15 变更说明｜迁移至 Workspace，引入三角色协作、双向修订、总纲接力与跨端目录白名单，详见总纲 GOV-001，待 Antigravity-Claude 终审。
 
