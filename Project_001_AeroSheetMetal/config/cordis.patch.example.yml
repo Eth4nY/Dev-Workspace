@@ -1,0 +1,13 @@
+# 挂载前在本地替换两个占位符，Python 解释器须能加载项目的 L1 依赖。
+- id: mcp-aerosheet
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: aerosheet
+    transport: stdio
+    command: ${AEROSHEET_PYTHON_BIN}
+    args: ["-m", "aerosheet.mcp_server"]
+    cwd: ${WORKSPACE_ROOT}/Project_001_AeroSheetMetal
+    env:
+      PYTHONPATH: '${WORKSPACE_ROOT}/Project_001_AeroSheetMetal/src'
+      PYTHONUTF8: '1'
+    toolCallTimeoutMs: 60000

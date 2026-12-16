@@ -10,21 +10,21 @@
 
 ## 当前状态
 
-- 状态：Wave 1 推进中——C1（模板来源登记）与 C4（Wave 2 收窄）已闭环；C2（L1 确定性核心、四态签发门禁与五大 P0 红绿 TDD）已全绿通过；C3 已锁定 Python `3.13.12` / Node `26.14.0` 与 17 项哈希锁文件（DSH 提交锁定与离线镜像待下一子步骤补齐）。
+- 状态：**Wave 1 退出门槛全部闭环（C1–C4 均已达成）**——C1（模板来源登记）、C2（五大 P0 红绿 TDD 与四态签发门禁）、C3（DSH 提交锁定与离线镜像、17 项离线轮子缓存、零依赖 JSON-RPC 2.0 `stdio` MCP 服务端与 SDK/CLI/MCP 三端同源 33 passed）、C4（Wave 2 收窄）全部验证通过，具备进入 Wave 2 条件。
 - 终审意见：[docs/PROG-001-002_终审意见.md](docs/PROG-001-002_终审意见.md)（含附带条件 C1–C4 与工程红线 R1–R8）。
 - 审计报告：[docs/legacy_demo_audit.md](docs/legacy_demo_audit.md)。
 - 资产登记：[docs/asset_provenance_registry.md](docs/asset_provenance_registry.md)（P3 来源与脱敏登记表）。
-- 环境锁基线：[docs/toolchain_lock_baseline.md](docs/toolchain_lock_baseline.md) · [requirements.lock.txt](requirements.lock.txt)。
+- 环境与 DSH 锁定：[docs/toolchain_lock_baseline.md](docs/toolchain_lock_baseline.md) · [docs/dsh_offline_lock.md](docs/dsh_offline_lock.md) · [config/dsh_lock.json](config/dsh_lock.json) · [requirements.lock.txt](requirements.lock.txt)。
 - 大项目总纲：[../Program_01_大项目总纲.md](../Program_01_大项目总纲.md)。
 
 ## 快速验证方法
 
 ```bash
-# 运行全部 L1 确定性核心与 C2 五大 P0 回归测试（不依赖 DSH）
+# 运行全部 L1 确定性核心、C2 五大 P0 与 C3 真实 MCP stdio 三端同源测试（不依赖 DSH）
 Project_001_AeroSheetMetal/.venv/bin/python -m pytest -c Project_001_AeroSheetMetal/pyproject.toml Project_001_AeroSheetMetal/tests -v
 
-# CLI 与 SDK/MCP 共用同一底层函数
-PYTHONPATH=Project_001_AeroSheetMetal/src Project_001_AeroSheetMetal/.venv/bin/python -m aerosheet list-tools
+# 启动真实 MCP stdio 服务端（与 SDK/CLI 共用同一底层 Python 函数）
+PYTHONPATH=Project_001_AeroSheetMetal/src Project_001_AeroSheetMetal/.venv/bin/python -m aerosheet.mcp_server
 ```
 
 ## 目录说明

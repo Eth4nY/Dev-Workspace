@@ -10,6 +10,11 @@ legacy_demo/.local_llm_config.json
 *.dwg
 *.DWG
 
+# Offline mirrors & large binary caches (C3: never commit bundles/wheels)
+offline_mirrors/
+*.bundle
+*.whl
+
 # Python / OS / local scratch
 .venv/
 __pycache__/

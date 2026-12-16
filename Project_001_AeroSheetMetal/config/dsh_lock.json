@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "upstream_repo": "https://github.com/deepseek-ai/deepseek-harness",
+  "branch": "master",
+  "commit_sha": "d87fa15ef2c744cab21b4684eb7bd3d882c36a39",
+  "commit_date_utc": "2026-12-16T07:47:33Z",
+  "dsh_package_version": "0.3.0-rc.3",
+  "license": {
+    "spdx_id": "MIT",
+    "copyright": "Copyright (c) 2026 DeepSeek",
+    "license_path_in_archive": "deepseek-harness-d87fa15ef2c744cab21b4684eb7bd3d882c36a39/LICENSE"
+  },
+  "offline_mirror": {
+    "relative_dir": "offline_mirrors",
+    "archive_filename": "deepseek-harness-d87fa15ef2c7.tar.gz",
+    "archive_bytes": 57385222,
+    "archive_sha256": "b733f4f3395568e15bc3049f1b50d8d61a8f621556930aa0cee5b9f67453761c",
+    "archive_entries": 29808
+  },
+  "mcp_client_bridge": {
+    "package_name": "@deepseek-ai/dsh-mcp-client",
+    "package_version": "0.3.0-rc.3",
+    "sdk_dependency": "@modelcontextprotocol/client@2.2.0",
+    "transport": "stdio",
+    "supported_protocol_versions": [
+      "2024-11-05",
+      "2025-03-26",
+      "2025-06-18",
+      "2025-11-25",
+      "2026-07-28"
+    ]
+  },
+  "python_offline_wheelhouse": {
+    "python_version": "3.13.12",
+    "lockfile": "requirements.lock.txt",
+    "wheel_dir": "offline_mirrors/wheels",
+    "wheel_count": 17,
+    "mcp_server_implementation": "stdlib-jsonrpc-2.0-stdio",
+    "mcp_sdk_evaluation": "Official mcp==2.3.0 requires 23 extra transitive packages (cryptography, pydantic_core, starlette, uvicorn, httpx2, opentelemetry-api, etc.); stdlib JSON-RPC 2.0 stdio chosen for zero-dependency offline determinism."
+  }
+}
