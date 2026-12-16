@@ -9,7 +9,7 @@ from typing import Any, Sequence
 
 from aerosheet.audit import audit_process_plan, authorize_spec_export
 from aerosheet.materials import resolve_material
-from aerosheet.mcp_tools import list_tools
+from aerosheet.mcp_tools import call_tool, list_tools
 from aerosheet.nesting import validate_sheet_layout
 
 
@@ -40,6 +40,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     sub.add_parser("list-tools", help="List available MCP tool schemas")
 
+    commands = ("validate_knowledge_db", "parse_dxf_2d", "optimize_sheet_nesting", "export_gated_docx")
+    for tool in commands:
+        command = sub.add_parser(tool.replace("_", "-"))
+        command.add_argument("--input", required=True, help="JSON file containing tool arguments")
+        command.set_defaults(tool=tool)
+
     args = parser.parse_args(argv)
     if args.command == "resolve-material":
         _emit_json(resolve_material(args.grade))
@@ -51,4 +57,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         _emit_json(authorize_spec_export(_read_json(args.plan), _read_json(args.audit)))
     elif args.command == "list-tools":
         _emit_json(list_tools())
+    else:
+        _emit_json(call_tool(args.tool, _read_json(args.input)))
     return 0

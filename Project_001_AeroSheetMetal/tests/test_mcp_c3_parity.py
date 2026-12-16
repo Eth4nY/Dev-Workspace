@@ -106,12 +106,17 @@ def test_handshake_and_tool_schemas_without_dsh(rpc, version):
         "validate_sheet_layout": ["layout"],
         "audit_process_plan": ["plan"],
         "authorize_spec_export": ["plan", "audit_report"],
+        "validate_knowledge_db": ["db_bundle"],
+        "parse_dxf_2d": ["dxf_path"],
+        "optimize_sheet_nesting": ["part_polygon"],
+        "export_gated_docx": ["plan", "audit_report", "out_docx_path"],
     }
     assert len(tools) == len(expected)
     assert {tool["name"] for tool in tools} == set(expected)
     for tool in tools:
         schema = tool["inputSchema"]
         Draft202012Validator.check_schema(schema)
+        Draft202012Validator.check_schema(tool["outputSchema"])
         assert schema["type"] == "object"
         assert schema["required"] == expected[tool["name"]]
         assert set(schema["required"]) <= schema["properties"].keys()

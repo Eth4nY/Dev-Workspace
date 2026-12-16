@@ -17,7 +17,21 @@ from aerosheet.contracts import (
     validate_contract,
 )
 from aerosheet.materials import UnknownMaterialError, resolve_material, resolve_material_strict
-from aerosheet.nesting import validate_sheet_layout
+from aerosheet.docx_exporter import export_gated_docx
+from aerosheet.dxf_parser import parse_dxf_2d
+from aerosheet.knowledge_db import load_seed_db, validate_knowledge_db
+from aerosheet.nesting import (
+    optimize_sheet_nesting,
+    render_layout_png,
+    render_part_sketch_png,
+    validate_sheet_layout,
+)
+from aerosheet.sample_registry import (
+    UnregisteredSampleError,
+    load_registry,
+    register_sample,
+    verify_sample_registered,
+)
 
 __version__ = TOOL_VERSION
 
@@ -39,4 +53,15 @@ __all__ = [
     "resolve_material_strict",
     "validate_contract",
     "validate_sheet_layout",
+    "UnregisteredSampleError",
+    "export_gated_docx",
+    "load_registry",
+    "load_seed_db",
+    "optimize_sheet_nesting",
+    "parse_dxf_2d",
+    "register_sample",
+    "render_layout_png",
+    "render_part_sketch_png",
+    "validate_knowledge_db",
+    "verify_sample_registered",
 ]

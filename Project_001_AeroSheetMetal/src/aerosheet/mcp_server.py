@@ -3,6 +3,7 @@
 import json
 import sys
 
+from aerosheet.audit import ExportBlockedError
 from aerosheet.contracts import TOOL_VERSION
 from aerosheet.mcp_tools import call_tool, list_tools
 
@@ -16,20 +17,6 @@ def _error(request_id, code: int, message: str) -> dict:
 def _tool_result(params: dict) -> dict:
     name = params.get("name")
     arguments = params.get("arguments", {})
-    tool = next((item for item in list_tools() if item["name"] == name), None)
-    if tool is None or not isinstance(arguments, dict):
-        raise ValueError("Invalid tool name or arguments")
-
-    # The current registry uses only required objects and nullable strings.
-    schema = tool["inputSchema"]
-    for key in schema["required"]:
-        expected = schema["properties"][key]["type"]
-        types = expected if isinstance(expected, list) else [expected]
-        value = arguments[key]
-        actual = {dict: "object", str: "string", type(None): "null"}.get(type(value))
-        if actual not in types:
-            raise ValueError("Invalid argument type")
-
     value = call_tool(name, arguments)
     return {
         "content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False, allow_nan=False)}],
@@ -70,6 +57,8 @@ def handle_jsonrpc_message(msg: dict) -> dict | None:
     elif method == "tools/call":
         try:
             result = _tool_result(params)
+        except ExportBlockedError:
+            return _error(request_id, -32001, "Specification export blocked")
         except (LookupError, TypeError, ValueError, AttributeError, OverflowError):
             return _error(request_id, -32602, "Invalid tool name or arguments")
         except Exception:

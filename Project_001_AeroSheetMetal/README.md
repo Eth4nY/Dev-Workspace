@@ -10,7 +10,8 @@
 
 ## 当前状态
 
-- 状态：**Wave 1 退出门槛全部闭环（C1–C4 均已达成）**——C1（模板来源登记）、C2（五大 P0 红绿 TDD 与四态签发门禁）、C3（DSH 提交锁定与离线镜像、17 项离线轮子缓存、零依赖 JSON-RPC 2.0 `stdio` MCP 服务端与 SDK/CLI/MCP 三端同源 33 passed）、C4（Wave 2 收窄）全部验证通过，具备进入 Wave 2 条件。
+- **WAVE2A** 已实现六库结构校验、样件登记、2D DXF 支架算量、排料复验及受控 Word 导出。八个工具可通过 SDK、CLI、MCP stdio 离线调用。见 [使用说明与复验记录](docs/WAVE2A.md)。
+- 基线：**Wave 1 退出门槛全部闭环（C1–C4 均已达成）**——C1（模板来源登记）、C2（五大 P0 红绿 TDD 与四态签发门禁）、C3（DSH 提交锁定与离线镜像、17 项离线轮子缓存、零依赖 JSON-RPC 2.0 `stdio` MCP 服务端与 SDK/CLI/MCP 三端同源 33 passed）、C4（Wave 2 收窄）全部验证通过，具备进入 Wave 2 条件。
 - 终审意见：[docs/PROG-001-002_终审意见.md](docs/PROG-001-002_终审意见.md)（含附带条件 C1–C4 与工程红线 R1–R8）。
 - 审计报告：[docs/legacy_demo_audit.md](docs/legacy_demo_audit.md)。
 - 资产登记：[docs/asset_provenance_registry.md](docs/asset_provenance_registry.md)（P3 来源与脱敏登记表）。
@@ -20,7 +21,9 @@
 ## 快速验证方法
 
 ```bash
-# 运行全部 L1 确定性核心、C2 五大 P0 与 C3 真实 MCP stdio 三端同源测试（不依赖 DSH）
+# 在 Workspace 根目录运行 C2、C3 和 WAVE2A 离线回归
+mkdir -p Project_001_AeroSheetMetal/tmp
+export TMPDIR="$PWD/Project_001_AeroSheetMetal/tmp" XDG_CACHE_HOME="$PWD/Project_001_AeroSheetMetal/tmp/cache"
 Project_001_AeroSheetMetal/.venv/bin/python -m pytest -c Project_001_AeroSheetMetal/pyproject.toml Project_001_AeroSheetMetal/tests -v
 
 # 启动真实 MCP stdio 服务端（与 SDK/CLI 共用同一底层 Python 函数）

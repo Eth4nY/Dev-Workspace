@@ -6,6 +6,7 @@ legacy_demo/engine/agent_orchestrator.py:474-527 and legacy_demo/engine/knowledg
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from aerosheet.contracts import (
@@ -76,15 +77,28 @@ def audit_process_plan(plan: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
-    # Level 2: Metrology / Caliper availability & span range check (P0-1 & P0-2)
     geom = plan.get("geometry") or {}
+    thickness = geom.get("thickness_mm", plan.get("thickness_mm"))
+    if (type(thickness) not in (int, float) or not math.isfinite(thickness) or thickness <= 0
+            or plan.get("thickness_mm", thickness) != thickness):
+        findings.append(dict(level=1, severity="unknown", code="INVALID_THICKNESS",
+                             message="Explicit positive sheet thickness in mm required."))
+    if not revision_id:
+        findings.append(dict(level=1, severity="unknown", code="MISSING_REVISION",
+                             message="Revision required for export."))
+    if ("material" in geom and geom["material"] != mat_res["material"]
+            or geom.get("material_status") == "unknown" or geom.get("unit", unit) != "mm"):
+        findings.append(dict(level=1, severity="unknown", code="GEOMETRY_METADATA_MISMATCH",
+                             message="Check geometry material and units."))
+    # Level 2: Metrology / Caliper availability & span range check (P0-1 & P0-2)
     span_candidates = [
         float(geom[k])
         for k in ("bbox_w_mm", "bbox_h_mm", "bbox_z_mm")
         if k in geom and geom[k] is not None
     ]
     max_span_mm = max(span_candidates) if span_candidates else 0.0
-    if max_span_mm <= 0.0:
+    if (not all(geom.get(k) is not None for k in ("bbox_w_mm", "bbox_h_mm"))
+            or any(not math.isfinite(n) or n <= 0 for n in span_candidates)):
         findings.append(
             {
                 "level": 2,
@@ -99,7 +113,8 @@ def audit_process_plan(plan: dict[str, Any]) -> dict[str, Any]:
     usable_calipers = [
         g
         for g in gauges
-        if _is_caliper(g) and isinstance(g.get("max_range_mm"), (int, float)) and float(g["max_range_mm"]) > 0.0
+        if _is_caliper(g) and type(g.get("max_range_mm")) in (int, float)
+        and math.isfinite(g["max_range_mm"]) and g["max_range_mm"] > 0
     ]
 
     if not usable_calipers:
@@ -133,6 +148,9 @@ def audit_process_plan(plan: dict[str, Any]) -> dict[str, Any]:
 
     # Level 3: Process sequence check (P0-3: coating MUST precede hot forming for titanium)
     operations = list(plan.get("operations") or [])
+    if not operations:
+        findings.append(dict(level=3, severity="needs_review", code="NO_OPERATIONS",
+                             message="No process operations supplied."))
     hot_indices = [idx for idx, op in enumerate(operations) if _is_hot_forming(op)]
     coat_indices = [idx for idx, op in enumerate(operations) if _is_antioxidation_coating(op)]
 
@@ -203,7 +221,8 @@ def audit_process_plan(plan: dict[str, Any]) -> dict[str, Any]:
             tool_name="audit_process_plan",
             unit=unit or "unknown",
             source=str(plan.get("source") or "deterministic_l1_engine"),
-            is_estimated=bool(plan.get("is_estimated", False)),
+            is_estimated=bool(plan.get("is_estimated") or geom.get("is_estimated")
+                              or (nesting_layout or {}).get("is_estimated")),
         ),
         "status": status,
         "c2_status": AUDIT_STATUS_C2_MAP[status],
@@ -227,9 +246,12 @@ def authorize_spec_export(plan: dict[str, Any], audit_report: dict[str, Any]) ->
         block_reasons.append("AUDIT_STATUS_NOT_PASS")
     if not expected_hash or expected_hash != actual_hash:
         block_reasons.append("PAYLOAD_HASH_MISMATCH")
-    if not plan_rev or plan_rev != audit_rev:
+    if not plan_rev or plan_rev != audit_rev or plan.get("revision_id") != audit_report.get("target_revision_id"):
         block_reasons.append("REVISION_ID_MISMATCH")
 
+    # An untrusted client can compute a hash or relabel a failed report.
+    if not block_reasons and audit_report != audit_process_plan(plan):
+        block_reasons.append("AUDIT_REPORT_MISMATCH")
     authorized = len(block_reasons) == 0
     return {
         **make_meta(tool_name="authorize_spec_export", unit="mm"),

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "revision_id": "wave2a-synthetic-01",
+  "source": "synthetic_offline_fixture",
+  "parts": [
+    {"id": "P01", "name": "合成支架", "material": "TC4", "thickness_mm": 1.5}
+  ],
+  "materials": [
+    {"grade": "TC4", "family": "titanium", "density_g_cm3": 4.43},
+    {"grade": "GH4169", "family": "nickel_superalloy", "density_g_cm3": 8.24},
+    {"grade": "1Cr18Ni9Ti", "family": "stainless_steel", "density_g_cm3": 7.9},
+    {"grade": "2A12", "family": "aluminum", "density_g_cm3": 2.78}
+  ],
+  "historical_processes": [
+    {"id": "H01", "part_id": "P01", "operations": ["下料", "涂防氧化涂料", "热成形", "终检"]}
+  ],
+  "equipment_tooling": [
+    {"id": "G01", "type": "caliper", "spec": "游标卡尺 0–300 mm", "max_range_mm": 300},
+    {"id": "G02", "type": "caliper", "spec": "长卡尺 0–1000 mm", "max_range_mm": 1000},
+    {"id": "G03", "type": "micrometer", "spec": "千分尺 0–25 mm", "max_range_mm": 25}
+  ],
+  "quality_defects": [
+    {"id": "Q01", "name": "孔口毛刺", "inspection": "目视检查孔缘"}
+  ],
+  "standards_tests": [
+    {"id": "SYN-01", "name": "合成件包络复核示例", "test": "核对卡尺量程与最大跨度"}
+  ]
+}

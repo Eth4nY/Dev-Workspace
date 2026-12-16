@@ -10,13 +10,14 @@
 | Node.js | `26.14.0`（锁定 `26.14.x`） | [`.nvmrc`](../.nvmrc) | 对齐当前开发主机 Node 运行时，后续作为 DSH (Cordis) 宿主基线 |
 | pip | `26.3.1` | 项目隔离 `.venv` | 支持 `--require-hashes` 与 `--report` 离线校验 |
 
-## 2. Python 依赖哈希锁定与离线轮子缓存（Wave 1 基础集）
+## 2. Python 依赖哈希锁定与离线轮子缓存（Wave 1 + Wave 2A）
 
-- 锁文件：[requirements.lock.txt](../requirements.lock.txt)（共 17 个含 `--hash=sha256:` 的锁定包）。
-- 离线轮子缓存：`offline_mirrors/wheels/`（17 个 `.whl` 已通过 `--require-hashes` 校验下载，被 `.gitignore` 忽略不入库，支持零外网 `--no-index` 一键重建）。
-- 已覆盖 Wave 1 核心运行与测试集：
+- 锁文件：[requirements.lock.txt](../requirements.lock.txt)（共 **24 个**含 `--hash=sha256:` 的锁定包，含 Wave 1 基础 17 项 + Wave 2A 增量 7 项）。
+- 离线轮子缓存：`offline_mirrors/wheels/`（24 个 `.whl` 已通过 `--no-index --require-hashes` 离线复验，被 `.gitignore` 忽略不入库，支持零外网一键重建）。
+- 已覆盖运行与测试集：
   - 契约与校验：`jsonschema==4.26.0`
-  - 几何与计算：`shapely==2.2.0`、`numpy==2.5.5`
+  - 2D CAD 解析、几何与简图渲染：`ezdxf==1.4.5`、`shapely==2.2.0`、`numpy==2.5.5`、`pillow==13.0.0`（附 `fonttools==4.69.1`、`pyparsing==3.3.4`、`typing_extensions==4.16.0`）
+  - Word 真模板导出：`python-docx==1.2.0`、`lxml==6.2.1`
   - 协议与网络客户端（仅白名单内网）：`requests==2.34.2`（补齐 `legacy_demo/requirements.txt` 漏列项）
   - 自动化测试：`pytest==9.2.0`
   - MCP 服务端实现：经实测官方 `mcp==2.3.0` 需额外引入 23 个重型传递依赖，故采用零外部依赖的标准 Python JSON-RPC 2.0 `stdio` 实现（[`src/aerosheet/mcp_server.py`](../src/aerosheet/mcp_server.py)）。

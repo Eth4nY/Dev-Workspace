@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 
 SCHEMA_VERSION = "1.0.0"
 TOOL_VERSION = "0.1.0"
-RULESET_VERSION = "2026.12-wave1"
+RULESET_VERSION = "2026.12-wave2a"
 
 
 class AuditStatus(str, Enum):
@@ -253,3 +253,50 @@ def validate_contract(data: dict[str, Any], schema_name: str) -> None:
         raise KeyError(f"Unknown contract schema: {schema_name}")
     validator = Draft202012Validator(SCHEMAS[schema_name])
     validator.validate(data)
+
+
+def _result_schema(**fields):
+    props = {**_COMMON_META_PROPS, "revision_id": {"type": "string", "minLength": 1}, **fields}
+    return {"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+            "properties": props, "required": list(props), "additionalProperties": False}
+
+
+_NUMBER = {"type": "number"}
+_COUNT = {"type": "integer", "minimum": 0}
+_TEXT = {"type": "string"}
+_HASH = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+_RING = {"type": "array", "minItems": 3,
+         "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": _NUMBER}}
+_CIRCLE = {"type": "object", "required": ["cx", "cy", "r"],
+           "properties": {"cx": _NUMBER, "cy": _NUMBER, "r": {"type": "number", "exclusiveMinimum": 0}}}
+SCHEMAS.update(
+    knowledge_validation=_result_schema(
+        status={"enum": ["pass", "fail"]}, valid={"type": "boolean"},
+        errors={"type": "array", "items": _TEXT},
+        counts={"type": "object", "additionalProperties": _COUNT}),
+    dxf_2d=_result_schema(
+        filename=_TEXT, parse_mode=_TEXT, thickness_source=_TEXT,
+        outer=_RING, circle_holes={"type": "array", "items": _CIRCLE},
+        slot_cutouts={"type": "array", "items": _RING},
+        sharp_corners={"type": "array", "items": {"type": "object",
+                                                 "required": ["x", "y", "angle_deg", "ring"]}},
+        sharp_corner_count=_COUNT, material=_TEXT, material_status={"enum": ["pass", "unknown"]},
+        error_code={"enum": [None, "UNKNOWN_MATERIAL_GRADE"]},
+        density_g_cm3={"type": ["number", "null"]}, mass_g={"type": ["number", "null"]},
+        **dict.fromkeys(("bbox_w_mm", "bbox_h_mm", "bbox_z_mm", "thickness_mm", "gross_area_mm2",
+                         "hole_area_mm2", "net_area_mm2", "outer_perimeter_mm", "inner_perimeter_mm",
+                         "total_cut_perimeter_mm", "total_surface_area_mm2", "total_surface_area_m2",
+                         "volume_mm3", "volume_cm3"), _NUMBER)),
+    sheet_nesting=_result_schema(
+        strategy=_TEXT, sheet_w_mm=_NUMBER, sheet_h_mm=_NUMBER, margin_mm=_NUMBER, kerf_mm=_NUMBER,
+        placed_count=_COUNT, sheet_count=_COUNT, target_quantity=_COUNT, bbox_utilization_pct=_NUMBER,
+        net_utilization_pct=_NUMBER, validation=NESTING_VALIDATION_SCHEMA,
+        placements={"type": "array", "items": {
+            "type": "object", "required": ["id", "polygon", "holes", "angle_deg", "x_mm", "y_mm"],
+            "properties": {"id": _TEXT, "polygon": _RING, "angle_deg": {"enum": [0, 90, 180]},
+                           "x_mm": _NUMBER, "y_mm": _NUMBER, "holes": {"type": "array", "items": _RING}}}}),
+    docx_receipt=_result_schema(
+        exported={"const": True}, output_sha256=_HASH, output_bytes={"type": "integer", "minimum": 1},
+        residual_placeholder_count={"const": 0}, embedded_image_count=_COUNT, operation_card_count=_COUNT,
+        audit_status={"const": "pass"}, payload_hash=_HASH),
+)
