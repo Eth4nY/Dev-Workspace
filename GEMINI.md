@@ -39,6 +39,21 @@ Codex CLI 可用时，Gemini 将结构化任务单写入临时交接区。全局
    - 在 WSL2 下训练时，项目源码、日志与产物统一保存到 `${REMOTE_WORKSPACE_WSL}/Project_三位编号_项目名/`，便于 Windows 与 WSL2 共享和持久化。仅当 Python 虚拟环境或海量小文件的高 IOPS 需求造成性能瓶颈时，才可将虚拟环境或只读缓存放在 WSL2 原生文件系统中，并须在项目 `README.md` 中注明位置。
    - 在 `lab-gpu` 上长时训练或推理须先获用户明确授权。任务单必须要求 Codex 使用 `tmux` 持久会话或后台进程，将日志重定向到文件，显式指定单卡 `CUDA_VISIBLE_DEVICES=0` 或 `CUDA_VISIBLE_DEVICES=1`，按单卡 16GB 显存规划。
 
+## Codex 额度感知接力与防混乱规则
+
+1. **派单前预检与滞回双阈值（防抖）**：
+   - 派发 `codex exec` 前，先查询本地 TriBody 状态（`http://127.0.0.1:8765/api/state` 的 `executor` 剩余额度，或按需运行 `sync_codex_quota.py` 刷新）。
+   - **切入接力**：当 Codex 有效剩余额度（5h/7d 更紧窗口）≤ 15%，或 `codex exec` 返回限流/额度耗尽错误时，自动由 Antigravity-Gemini 直接接手执行编码、测试与提交，**严禁**将日常编码转交 Claude Opus。
+   - **恢复切回**：仅当 Codex 有效剩余额度恢复至 ≥ 30%（或已过重置时间且刷新确认恢复）时，才在**下一个干净的子任务边界**切回 Codex 执行，禁止在阈值附近来回切换。
+   - **双枯竭熔断**：若接力期间 Gemini 自身有效剩余额度也降至 ≤ 10%，立即在安全节点保存进度并暂停向用户汇报。
+2. **Git 原子边界交接（防脏树与半成品混乱）**：
+   - 常规切换仅发生在工作树干净的任务边界。
+   - 若 `codex exec` 在任务中途因限流中断，Gemini 必须先核查 `git status`、`git diff` 并做基础编译/测试验证：既有改动连贯可用时，先提交检查点 `wip(relay): codex partial handoff` 再续写；改动残缺或破坏构建时，先将 diff 备份至当前项目的 `tmp/codex_interrupted.patch`，回退至上一个干净提交后再从干净基线实现该子任务。
+3. **项目内极简交接卡（仅限项目 `tmp/`）**：
+   - 切换执行方时，在当前项目 `tmp/relay_handoff.md` 写入 ≤ 10 行交接卡（最新干净提交、已完成点、剩余验收项、已踩坑避雷）；后续切回 Codex 时要求其先读此卡再执行，整个任务闭环后清理该临时文件，严禁写入 Workspace 根目录。
+4. **接力自检与监工台如实上报**：
+   - 由 Gemini 直接代执行代码改动时，提交前必须通过客观命令验证（测试、语法/构建检查、`git diff --check`），不得仅凭口头自审宣布完成；若 TriBody Inbox 可用，上报时如实标记 `role: "hub"`（附 `codex-fallback` 说明），不得伪造 Codex 派单记录。
+
 ## 分级审批瘦身
 
 - **日常任务**包括常规代码开发、测试、调试、普通文档整理、子项目迭代和踩坑日志追加。由 Codex 执行、Gemini 初审，双方自动闭环，不通知 Claude，不入待审队列。
