@@ -35,6 +35,8 @@ Codex CLI 可用时，Gemini 将结构化任务单写入临时交接区。全局
    - 经用户授权的 `lab-gpu` SSH 调度、文件同步及 `watch_remote_job.py` 零 Token 监听挂载，统一由 Antigravity 执行并附带 `-o ClearAllForwardings=yes`。
    - 默认 `codex exec` 维持断网沙箱，仅在用户明确要求时使用 `-p ssh` 档案。
    - 环境配置文件中，仓库仅跟踪不含真实参数的 `.env.example` 模板。本机和远程的真实参数分别存入各自被 `.gitignore` 忽略的 `.env.local`。
+   - 派发至 `lab-gpu` 的同步代码、实验脚本、日志、权重与产物只能写入 `.env.local` 指定的 `${REMOTE_WORKSPACE_WIN}` 或 `${REMOTE_WORKSPACE_WSL}` 下对应的 `Project_三位编号_项目名/` 目录。严禁写入远程根目录或访问远程主机原有的本机 Codex 工作区。
+   - 在 WSL2 下训练时，项目源码、日志与产物统一保存到 `${REMOTE_WORKSPACE_WSL}/Project_三位编号_项目名/`，便于 Windows 与 WSL2 共享和持久化。仅当 Python 虚拟环境或海量小文件的高 IOPS 需求造成性能瓶颈时，才可将虚拟环境或只读缓存放在 WSL2 原生文件系统中，并须在项目 `README.md` 中注明位置。
    - 在 `lab-gpu` 上长时训练或推理须先获用户明确授权。任务单必须要求 Codex 使用 `tmux` 持久会话或后台进程，将日志重定向到文件，显式指定单卡 `CUDA_VISIBLE_DEVICES=0` 或 `CUDA_VISIBLE_DEVICES=1`，按单卡 16GB 显存规划。
 
 ## 分级审批瘦身
