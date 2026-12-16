@@ -32,6 +32,8 @@ Codex CLI 可用时，Gemini 将结构化任务单写入临时交接区。全局
    - 收到 `开工接力`，先核对分支和提交，保护本地修改。有远端时依次执行 `git fetch` 和 `git pull --ff-only`。遇分叉立即停止并报告，严禁强推强拉。同步成功或无远端时，读取[总纲第 3 节接力看板](Program_01_大项目总纲.md#3-跨端-git-同步与交接接力看板)，用不超过 5 行汇报当前阶段和下一步动作。
    - 收到 `收工封箱`，检查 `git status` 和待提交内容，排除模型权重、数据集、`.env*`（无敏感信息的 `.env.example` 除外）等大文件或敏感文件。先提交已核验的工作，再将当前设备、最新工作提交哈希和下次开工第一件事写入同一看板。本地提交看板后，有远端则推送。
 3. **三端算力与派单**。派发实验室双卡服务器（RTX 5060 Ti 16GB × 2）任务时，任务单、脚本与文档统一使用 SSH 别名 `lab-gpu`，严禁硬编码 IP、端口或 Mac、Windows 本机绝对路径。
+   - 经用户授权的 `lab-gpu` SSH 调度、文件同步及 `watch_remote_job.py` 零 Token 监听挂载，统一由 Antigravity 执行并附带 `-o ClearAllForwardings=yes`。
+   - 默认 `codex exec` 维持断网沙箱，仅在用户明确要求时使用 `-p ssh` 档案。
    - 环境配置文件中，仓库仅跟踪不含真实参数的 `.env.example` 模板。本机和远程的真实参数分别存入各自被 `.gitignore` 忽略的 `.env.local`。
    - 在 `lab-gpu` 上长时训练或推理须先获用户明确授权。任务单必须要求 Codex 使用 `tmux` 持久会话或后台进程，将日志重定向到文件，显式指定单卡 `CUDA_VISIBLE_DEVICES=0` 或 `CUDA_VISIBLE_DEVICES=1`，按单卡 16GB 显存规划。
 
