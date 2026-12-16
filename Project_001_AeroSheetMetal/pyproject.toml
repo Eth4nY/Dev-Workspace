@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aerosheetmetal-core"
+version = "0.1.0"
+description = "Deterministic L1 engineering core, contracts, and CLI/MCP tools for AeroSheetMetal"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "jsonschema==4.26.0",
+    "numpy==2.5.5",
+    "requests==2.34.2",
+    "shapely==2.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+]
+
+[project.scripts]
+aerosheet = "aerosheet.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"

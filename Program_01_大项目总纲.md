@@ -11,7 +11,7 @@ Antigravity-Gemini 维护本总纲。执行与审阅按 [工作区规则](AGENTS
 - **条件落实状态**：
   - **C1（已闭环）**：用户已核实 `legacy_demo/templates/` 下 3 份 DOCX 均为旧 Demo 作者自制合成模板（不含厂内涉密原件），已在[资产来源与脱敏登记表](Project_001_AeroSheetMetal/docs/asset_provenance_registry.md)留档 SHA-256 并保留跟踪；同时更正 `ef4cd73` 口径为“排除 `.dwg`/样件/产物/密钥，仅跟踪已登记自制模板”。当前仍未配置远端。
   - **C4（已闭环）**：已修订[§1.6 Wave 2](#16-围绕-project_001_aerosheetmetal-的模块推进路线)，中台收敛为 P1 模型目录/路由 + P4 工具注册/会话回放 MVP、P3 仅样件脱敏登记、P2 仅 6 库 Schema 校验，完整中台移至 Wave 3。
-  - **C2 / C3（Wave 1 退出门槛，执行中）**：五大 P0 红绿 TDD 与审核四态签发门禁、DSH/Python/Node 版本与哈希锁文件、CLI/MCP 同输入同输出及无 DSH 独立运行验证。
+  - **C2（已通过 TDD） / C3（环境已锁，DSH 镜像待补）**：五大 P0 红绿 TDD 全绿（11 passed，四态 `pass/fail/unknown/needs_review` 签发哈希门禁 + CLI/MCP 一致性 + 无 DSH 全绿）；Python `3.13.12`/Node `26.14.0` 与 17 项哈希锁文件已落盘，后续补齐 DSH 提交哈希与离线镜像。
 - **工程红线（R1–R8）**：R1 依赖单向、R2 确定性优先、R3 签发闸门、R4 禁静默回退、R5 legacy 只读不引用、R6 数据红线、R7 零外联、R8 契约可复现，违反任一项初审即不通过。
 
 ## 1. 大项目背景与总目标
@@ -124,7 +124,7 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 
 | 当前设备 | 分支 | 最新提交 | 同步状态 | 下一步待办 |
 | --- | --- | --- | --- | --- |
-| MacBook M4 | main | `ef4cd73` → 本次提交归档 Claude 终审意见并闭环 C1/C4 | 本地提交，未配置远端 | 启动 `Project_001_AeroSheetMetal` Wave 1（环境锁定 C3 + 五大 P0 红绿 TDD C2） |
+| MacBook M4 | main | `e98f2e2` → 本次提交 Wave 1 环境锁基线、L1 确定性核心与 C2 五大 P0 红绿 TDD | 本地提交，未配置远端 | 完成 C3 剩余项（DSH 提交哈希锁定、离线镜像与 Cordis 探针桥接）后收口 Wave 1 |
 
 交接前运行 `git status --short --branch` 和 `git log -1 --oneline`。交接消息附实际提交短哈希、验证结果和待办。看板记录所交付的工作提交。
 
@@ -136,7 +136,7 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 
 | 编号 | 项目名及相对路径 | 目标 | 执行人 | 状态 | 验收依据 |
 | --- | --- | --- | --- | --- | --- |
-| Project_001 | [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md) | 航空发动机钣金智能工艺平台主工程（DSH Cordis + Python MCP 架构、10 大通用工具库、6 大库图谱与规程书导出） | Codex / Antigravity-Gemini | Wave 1 已放行（C1/C4 已闭环，C2/C3 执行中） | [终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md) · [资产登记](Project_001_AeroSheetMetal/docs/asset_provenance_registry.md) |
+| Project_001 | [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md) | 航空发动机钣金智能工艺平台主工程（DSH Cordis + Python MCP 架构、10 大通用工具库、6 大库图谱与规程书导出） | Codex / Antigravity-Gemini | Wave 1 推进中（C1/C4/C2 已过，C3 待补 DSH 锁提交与镜像） | [终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md) · [环境锁](Project_001_AeroSheetMetal/docs/toolchain_lock_baseline.md) |
 
 ## 5. 任务派发与终审流水记录
 
@@ -151,6 +151,7 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 | 2026-12-16 / PROG-001 | 用户 → Antigravity-Gemini | 基于真实审计定稿[大项目立项与顶层架构蓝图](#1-大项目背景与总目标)并入[待审队列](#当前待审与交接队列)。未改 `AGENTS.md`/`00`；队列 ≤20 行，无硬编码绝对路径，UTF-8/LF 与 `git diff --check` 通过。 | 2026-12-16 通过（Gemini，待终审） | 2026-12-16 有条件通过（Claude，C1–C4，放行 Wave 1，[终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md)） |
 | 2026-12-16 / PROG-002 | Antigravity-Gemini → Codex | 建项归档 [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md)（只读基线 + `.gitignore` 屏蔽样件/产物/`.dwg`/`.local_llm_config.json`）并完成 [legacy_demo_audit.md](Project_001_AeroSheetMetal/docs/legacy_demo_audit.md) 深度只读审计（19 项差距表、P0 审核假通过复现、57 键 Word 模板核对、12 样例脱敏初筛）。 | 2026-12-16 通过（Gemini，随 PROG-001 合并送审） | 2026-12-16 有条件通过（Claude，3 份 DOCX 模板误入库须按 C1 处置） |
 | 2026-12-16 / PROG-003 | 用户 → Antigravity-Gemini | 归档[终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md)并闭环 C1/C4：建立[资产来源与脱敏登记表](Project_001_AeroSheetMetal/docs/asset_provenance_registry.md)留档 3 份经用户确认的自制合成 DOCX 模板并更正队列口径；按 C4 收窄 §1.6 Wave 2 中台范围；未配置远端，`git diff --check` 通过。 | 2026-12-16 通过（Gemini，C1/C4 闭环） | 不适用 |
+| 2026-12-16 / WAVE1-C2 | Antigravity-Gemini → Antigravity-Gemini（`codex-fallback`） | Wave 1 隔离环境与 C2 五大 P0 红绿 TDD：锁定 Python `3.13.12`/Node `26.14.0` 与 17 项哈希锁文件（[toolchain_lock_baseline.md](Project_001_AeroSheetMetal/docs/toolchain_lock_baseline.md)）；`codex exec` 触发 5h 额度上限后由 Gemini 接力完成 `src/aerosheet/` 确定性核心、四态签发哈希门禁、MCP/CLI 同函数复用与 `tests/test_p0_regressions.py`（Red 10 failed/1 passed → Green 11 passed），R1–R8 静态守卫通过。 | 2026-12-16 通过（Gemini 客观 `pytest` 验收） | 不适用 |
 
 > 2026-12-15 变更说明｜迁移至 Workspace，引入三角色协作、双向修订、总纲接力与跨端目录白名单，详见总纲 GOV-001，已由 Antigravity-Claude 终审（2026-12-16 有条件通过，4 项条件已随 GOV-004 落实）。
 

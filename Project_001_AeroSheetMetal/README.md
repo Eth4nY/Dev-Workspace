@@ -10,11 +10,22 @@
 
 ## 当前状态
 
-- 状态：立项与审计（`PROG-001` / `PROG-002`）已于 2026-12-16 经 Claude 总经理**有条件通过**并放行 **Wave 1**；C1（3 份合成 Word 模板来源登记）与 C4（Wave 2 中台收窄）已闭环，当前推进 C2（五大 P0 红绿 TDD）与 C3（环境/依赖锁定）。
+- 状态：Wave 1 推进中——C1（模板来源登记）与 C4（Wave 2 收窄）已闭环；C2（L1 确定性核心、四态签发门禁与五大 P0 红绿 TDD）已全绿通过；C3 已锁定 Python `3.13.12` / Node `26.14.0` 与 17 项哈希锁文件（DSH 提交锁定与离线镜像待下一子步骤补齐）。
 - 终审意见：[docs/PROG-001-002_终审意见.md](docs/PROG-001-002_终审意见.md)（含附带条件 C1–C4 与工程红线 R1–R8）。
 - 审计报告：[docs/legacy_demo_audit.md](docs/legacy_demo_audit.md)。
 - 资产登记：[docs/asset_provenance_registry.md](docs/asset_provenance_registry.md)（P3 来源与脱敏登记表）。
+- 环境锁基线：[docs/toolchain_lock_baseline.md](docs/toolchain_lock_baseline.md) · [requirements.lock.txt](requirements.lock.txt)。
 - 大项目总纲：[../Program_01_大项目总纲.md](../Program_01_大项目总纲.md)。
+
+## 快速验证方法
+
+```bash
+# 运行全部 L1 确定性核心与 C2 五大 P0 回归测试（不依赖 DSH）
+Project_001_AeroSheetMetal/.venv/bin/python -m pytest -c Project_001_AeroSheetMetal/pyproject.toml Project_001_AeroSheetMetal/tests -v
+
+# CLI 与 SDK/MCP 共用同一底层函数
+PYTHONPATH=Project_001_AeroSheetMetal/src Project_001_AeroSheetMetal/.venv/bin/python -m aerosheet list-tools
+```
 
 ## 目录说明
 
