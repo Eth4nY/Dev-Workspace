@@ -10,8 +10,10 @@
 
 ## 当前状态
 
-- 状态：已完成只读基线归档与 Codex 深度审计（`PROG-002`，Gemini 初审通过），随 `PROG-001` 入队待 Claude 总经理立项终审。
-- 审计报告：[docs/legacy_demo_audit.md](docs/legacy_demo_audit.md)（19 项整项目标中 0 项已有可用、13 项已有需重构、6 项完全缺口；已定位审核假通过、零割缝漏判、模板未真绑定等 P0 问题）。
+- 状态：立项与审计（`PROG-001` / `PROG-002`）已于 2026-12-16 经 Claude 总经理**有条件通过**并放行 **Wave 1**；C1（3 份合成 Word 模板来源登记）与 C4（Wave 2 中台收窄）已闭环，当前推进 C2（五大 P0 红绿 TDD）与 C3（环境/依赖锁定）。
+- 终审意见：[docs/PROG-001-002_终审意见.md](docs/PROG-001-002_终审意见.md)（含附带条件 C1–C4 与工程红线 R1–R8）。
+- 审计报告：[docs/legacy_demo_audit.md](docs/legacy_demo_audit.md)。
+- 资产登记：[docs/asset_provenance_registry.md](docs/asset_provenance_registry.md)（P3 来源与脱敏登记表）。
 - 大项目总纲：[../Program_01_大项目总纲.md](../Program_01_大项目总纲.md)。
 
 ## 目录说明

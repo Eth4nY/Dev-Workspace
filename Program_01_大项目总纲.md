@@ -6,16 +6,13 @@ Antigravity-Gemini 维护本总纲。执行与审阅按 [工作区规则](AGENTS
 
 仅限闸口任务。Gemini 初审后，用户切到 Claude 发“终审待审区”，Claude 本人在本区回填结论并同步[第 5 节终审列](#5-任务派发与终审流水记录)。
 
-- **待审项**：`PROG-001` + `PROG-002`｜大项目立项顶层架构蓝图及 [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md) 建项归档与真实代码审计终审。
-- **变更与证据**：填充[第 1 节蓝图](#1-大项目背景与总目标)、登记[第 4 节索引](#4-子项目索引表)与[第 5 节流水](#5-任务派发与终审流水记录)；Codex 深度只读审计见 [legacy_demo_audit.md](Project_001_AeroSheetMetal/docs/legacy_demo_audit.md)；未改 `AGENTS.md` / `00`。
-- **核心决策点**：
-  1. 批准冻结通用基座 + 确定性引擎 + 免微调经验复利路线，及 DSH (Cordis) 适配层 + 独立 Python SDK/CLI/MCP 四层解耦架构（不强绑定单一分支，补齐四大中台，[1.1](#11-项目背景与总目标)、[1.3](#13-基于-dsh-cordis-与-python-mcp-的四层解耦架构)）。
-  2. 批准基于审计实证（19 项整项目标：0 可用 / 13 需重构 / 6 缺口）的迁移策略：先清零 P0 审核假通过、零割缝漏判与模板未真绑定，再解耦重构至 `src/`（[1.4](#14-现有-legacy_demo-资产审计结论与迁移策略)）。
-  3. 批准阶段一收敛支架/加强件 + 筒体/环形件闭环、仿真联动仅预留契约、Git 严格仅跟踪代码与脱敏/合成样件（[1.2](#12-业务覆盖范围与首批收敛边界)）。
-  4. 批准围绕 `Project_001_AeroSheetMetal` 分 4 波推进模块演进（Wave 1 先立契约/DSH 底座/P0 修复，[1.6](#16-围绕-project_001_aerosheetmetal-的模块推进路线)）。
-- **关键风险**：① Demo 审计复现 1001 mm 超量程复验失败仍写“通过”且未阻断导出，Word 未绑定 57 键模板；② 13 项依赖未锁版、漏列 `requests`/`py-slvs` 且缺 OCCT/CadQuery/YOLOv11；③ 12 样例含 4 DWG + 1 BAK 待人工确认脱敏，`.local_llm_config.json` 含密钥已入 `.gitignore`。
-- **门禁与自检**：Gemini 初审通过；`legacy_demo/` 保持只读，零 `.dwg`/运行产物/密钥/新增本机路径入库，白名单与 `git diff --check` 通过。
-- **Claude 终审结论**：待终审（请 Claude 本人回填结论、附带条件及是否放行启动 Wave 1 架构编码，并同步第 5 节）。
+当前无待终审项（`PROG-001` / `PROG-002` 已于 2026-12-16 经 Claude **有条件通过**并放行 Wave 1，全文见[终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md)与[第 5 节](#5-任务派发与终审流水记录)）。
+
+- **条件落实状态**：
+  - **C1（已闭环）**：用户已核实 `legacy_demo/templates/` 下 3 份 DOCX 均为旧 Demo 作者自制合成模板（不含厂内涉密原件），已在[资产来源与脱敏登记表](Project_001_AeroSheetMetal/docs/asset_provenance_registry.md)留档 SHA-256 并保留跟踪；同时更正 `ef4cd73` 口径为“排除 `.dwg`/样件/产物/密钥，仅跟踪已登记自制模板”。当前仍未配置远端。
+  - **C4（已闭环）**：已修订[§1.6 Wave 2](#16-围绕-project_001_aerosheetmetal-的模块推进路线)，中台收敛为 P1 模型目录/路由 + P4 工具注册/会话回放 MVP、P3 仅样件脱敏登记、P2 仅 6 库 Schema 校验，完整中台移至 Wave 3。
+  - **C2 / C3（Wave 1 退出门槛，执行中）**：五大 P0 红绿 TDD 与审核四态签发门禁、DSH/Python/Node 版本与哈希锁文件、CLI/MCP 同输入同输出及无 DSH 独立运行验证。
+- **工程红线（R1–R8）**：R1 依赖单向、R2 确定性优先、R3 签发闸门、R4 禁静默回退、R5 legacy 只读不引用、R6 数据红线、R7 零外联、R8 契约可复现，违反任一项初审即不通过。
 
 ## 1. 大项目背景与总目标
 
@@ -109,9 +106,9 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 
 | 推进波次 | 对应周期 | 核心交付模块（均落于 `Project_001_AeroSheetMetal/`） | 边界与退出门槛 |
 | --- | --- | --- | --- |
-| **Wave 1：契约、P0 清零与 DSH 底座** | M1（阶段一首期） | `src/contracts/`（JSON Schema/CLI/MCP 与仿真异步预留契约）、锁版离线依赖清单、`src/dsh_adapter/`（DSH Cordis 适配层 + 离线 OpenAI 兼容端点 + 探针 MCP 闭环）、审计假通过与排料碰撞修复规范 | 跑通 DSH 离线基座 ↔ 本地模型 ↔ Python MCP 探针；完成跨平台依赖锁定；不提前开发重型模具/视觉算法 |
-| **Wave 2：阶段一核心工具与双类件闭环** | M2–M4（阶段一主力） | `src/tools/`（T1 矢量解析、T2 确定性算量、T4 实形互锁排料、T8 四级真审计与阻断签发、T10 真模板 Word 初版）、`src/knowledge/`（6 大库离线 Schema + NetworkX 图谱）、`src/dsh_plugins/`（四大中台 MVP 骨架）与 A1/A2/A3 核心智能体编排 | 支架/加强件 + 筒体/环形件脱敏合成件端到端闭环；CLI/MCP 双模式回归测试全绿；零 P0 漏判 |
-| **Wave 3：阶段二全工具链与多基座压测** | M5–M8（阶段二） | T1 光栅 `YOLOv11-OBB`/VLM/`Drawing-Recode`（`lab-gpu`）、T3 完整多级标注、T5 `OCCT HLR` 成形与逆向抑制、T6 GB/T 16675 简化画法、T7 `CadQuery` 压弯模具、A4 预算成本智能体、黎明正式 Word 模板对齐与完整四大中台 | 覆盖 6 类构件 × 4 大合金体系；多开源冻结基座压测报告交付 |
+| **Wave 1：契约、P0 清零与 DSH 底座** | M1（阶段一首期） | `src/contracts/`（版本化 JSON Schema/CLI/MCP 与仿真异步预留契约）、锁小版本 Python/Node 与含哈希依赖锁文件、C2 五大 P0 红绿回归用例与 L1 确定性核心/签发门禁、`src/dsh_adapter/`（DSH 锁提交哈希离线镜像 + 探针 MCP 闭环） | C2/C3 退出门槛全绿：五大 P0 先红后绿、CLI/MCP 同输入同输出、DSH 缺席时 L1 全绿；不提前开发重型模具/视觉算法 |
+| **Wave 2：阶段一核心工具与双类件闭环（按 C4 收窄）** | M2–M4（阶段一主力） | `src/tools/`（T1 矢量解析、T2 确定性算量、T4 实形互锁排料、T8 四级真审计与阻断签发、T10 真模板 Word 初版）、`src/knowledge/`（P2 仅做 6 库 Schema 入库校验 + NetworkX 初版图谱）、`src/dsh_plugins/`（中台收敛为 **P1 模型目录/路由 MVP + P4 工具注册/会话回放 MVP**，**P3 仅做样件来源与脱敏登记**）与 A1/A2/A3 核心智能体编排 | 支架/加强件 + 筒体/环形件脱敏合成件端到端闭环；CLI/MCP 双模式回归测试全绿；零 P0 漏判；完整中台功能留待 Wave 3 |
+| **Wave 3：阶段二全工具链、完整中台与多基座压测** | M5–M8（阶段二） | T1 光栅 `YOLOv11-OBB`/VLM/`Drawing-Recode`（`lab-gpu`）、T3 完整多级标注、T5 `OCCT HLR` 成形与逆向抑制、T6 GB/T 16675 简化画法、T7 `CadQuery` 压弯模具、A4 预算成本智能体、黎明正式 Word 模板对齐，以及完整版 P1–P4 四大中台插件 | 覆盖 6 类构件 × 4 大合金体系；多开源冻结基座压测报告交付 |
 | **Wave 4：盲测、经验回流与纯内网交付** | M9–M12（阶段三） | 盲测基准与调优、审签经验免微调回流闭环、纯内网离线一键部署打包脚本、全套工程与运维文档 | 零外网离线部署验收通过 |
 
 ## 2. 三机硬件算力架构
@@ -127,7 +124,7 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 
 | 当前设备 | 分支 | 最新提交 | 同步状态 | 下一步待办 |
 | --- | --- | --- | --- | --- |
-| MacBook M4 | main | `2c77b29` → 本次提交归档 `Project_001_AeroSheetMetal`、`legacy_demo_audit.md` 与定稿立项总纲 | 本地提交，未配置远端 | 请用户切至 Claude 发送“终审待审区”；终审放行后启动 `Project_001_AeroSheetMetal` Wave 1 契约与 DSH 底座研发 |
+| MacBook M4 | main | `ef4cd73` → 本次提交归档 Claude 终审意见并闭环 C1/C4 | 本地提交，未配置远端 | 启动 `Project_001_AeroSheetMetal` Wave 1（环境锁定 C3 + 五大 P0 红绿 TDD C2） |
 
 交接前运行 `git status --short --branch` 和 `git log -1 --oneline`。交接消息附实际提交短哈希、验证结果和待办。看板记录所交付的工作提交。
 
@@ -139,7 +136,7 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 
 | 编号 | 项目名及相对路径 | 目标 | 执行人 | 状态 | 验收依据 |
 | --- | --- | --- | --- | --- | --- |
-| Project_001 | [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md) | 航空发动机钣金智能工艺平台主工程（DSH Cordis + Python MCP 架构、10 大通用工具库、6 大库图谱与规程书导出） | Codex / Antigravity-Gemini | 已归档只读基线并完成审计，待 Claude 终审 | [legacy_demo_audit.md](Project_001_AeroSheetMetal/docs/legacy_demo_audit.md) |
+| Project_001 | [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md) | 航空发动机钣金智能工艺平台主工程（DSH Cordis + Python MCP 架构、10 大通用工具库、6 大库图谱与规程书导出） | Codex / Antigravity-Gemini | Wave 1 已放行（C1/C4 已闭环，C2/C3 执行中） | [终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md) · [资产登记](Project_001_AeroSheetMetal/docs/asset_provenance_registry.md) |
 
 ## 5. 任务派发与终审流水记录
 
@@ -151,8 +148,9 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 | 2026-12-15 / GOV-002 | Antigravity-Gemini → Codex | [自动流转与分级审批](#当前待审与交接队列)。队列 15 行，2 条历史日志未变，根目录符合白名单，无新增本机路径，UTF-8/LF 与 `git diff --check` 通过，Codex CLI 自动闭环已跑通 | 2026-12-15 通过（Gemini） | 2026-12-16 有条件通过（Claude，4 项条件已随 GOV-004 落实） |
 | 2026-12-15 / GOV-003 | 用户 → Codex | Mac 全局技能迁移与[验收](03_Skills调用规范.md#8-antigravity-全局技能验收)。保留 Codex 原库，CLI 核实 59 个独立入口，1,775 条索引通过，4 个长正文已标记。 | 2026-12-16 通过（Gemini，含 01 复验修订核对） | 不适用 |
 | 2026-12-16 / GOV-004 | Antigravity-Gemini → Codex | 落实 Claude 4 项终审条件，固化[派单安全红线](GEMINI.md#智能体自动流转模式)、更新终审标记并清空待审队列、规范仓库本地 Git 作者邮箱、合并提交 GOV-003 [复验修订](01_全局复利与踩坑日志.md#log-20261215-001跨宿主技能发现与源码隔离)。含 `GEMINI.md` 的 TriBody Inbox 可选遥测联动（`6b4c7bc`）。 | 2026-12-16 通过（Gemini） | 不适用 |
-| 2026-12-16 / PROG-001 | 用户 → Antigravity-Gemini | 基于真实审计定稿[大项目立项与顶层架构蓝图](#1-大项目背景与总目标)并入[待审队列](#当前待审与交接队列)。未改 `AGENTS.md`/`00`；队列 ≤20 行，无硬编码绝对路径，UTF-8/LF 与 `git diff --check` 通过。 | 2026-12-16 通过（Gemini，待终审） | 待终审 |
-| 2026-12-16 / PROG-002 | Antigravity-Gemini → Codex | 建项归档 [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md)（只读基线 + `.gitignore` 屏蔽样件/产物/`.dwg`/`.local_llm_config.json`）并完成 [legacy_demo_audit.md](Project_001_AeroSheetMetal/docs/legacy_demo_audit.md) 深度只读审计（19 项差距表、P0 审核假通过复现、57 键 Word 模板核对、12 样例脱敏初筛）。 | 2026-12-16 通过（Gemini，随 PROG-001 合并送审） | 待终审 |
+| 2026-12-16 / PROG-001 | 用户 → Antigravity-Gemini | 基于真实审计定稿[大项目立项与顶层架构蓝图](#1-大项目背景与总目标)并入[待审队列](#当前待审与交接队列)。未改 `AGENTS.md`/`00`；队列 ≤20 行，无硬编码绝对路径，UTF-8/LF 与 `git diff --check` 通过。 | 2026-12-16 通过（Gemini，待终审） | 2026-12-16 有条件通过（Claude，C1–C4，放行 Wave 1，[终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md)） |
+| 2026-12-16 / PROG-002 | Antigravity-Gemini → Codex | 建项归档 [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md)（只读基线 + `.gitignore` 屏蔽样件/产物/`.dwg`/`.local_llm_config.json`）并完成 [legacy_demo_audit.md](Project_001_AeroSheetMetal/docs/legacy_demo_audit.md) 深度只读审计（19 项差距表、P0 审核假通过复现、57 键 Word 模板核对、12 样例脱敏初筛）。 | 2026-12-16 通过（Gemini，随 PROG-001 合并送审） | 2026-12-16 有条件通过（Claude，3 份 DOCX 模板误入库须按 C1 处置） |
+| 2026-12-16 / PROG-003 | 用户 → Antigravity-Gemini | 归档[终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md)并闭环 C1/C4：建立[资产来源与脱敏登记表](Project_001_AeroSheetMetal/docs/asset_provenance_registry.md)留档 3 份经用户确认的自制合成 DOCX 模板并更正队列口径；按 C4 收窄 §1.6 Wave 2 中台范围；未配置远端，`git diff --check` 通过。 | 2026-12-16 通过（Gemini，C1/C4 闭环） | 不适用 |
 
 > 2026-12-15 变更说明｜迁移至 Workspace，引入三角色协作、双向修订、总纲接力与跨端目录白名单，详见总纲 GOV-001，已由 Antigravity-Claude 终审（2026-12-16 有条件通过，4 项条件已随 GOV-004 落实）。
 
