@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>航空发动机钣金工艺智能体工作台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Solid Sticky Header Wrapper -->
+  <div class="header-sticky">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-mark">HIT</span>
+        <span class="brand-name">钣金工艺智能体</span>
+        <span class="brand-tag">通用冻结基座 · 非微调</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="ctrl-group">
+        <label class="ctrl-label" for="sampleSelect">图纸</label>
+        <select id="sampleSelect" class="ctrl-select"></select>
+        <input type="file" id="fileInput" accept=".dwg,.dxf,.step,.stp,.stl,.iges,.igs,.obj" hidden />
+        <button id="btnUpload" class="btn btn-outline" type="button" title="导入本地 .dwg / .dxf / .step / .stl CAD 文件">上传图纸</button>
+      </div>
+
+      <div class="ctrl-divider"></div>
+
+      <div class="ctrl-group">
+        <label class="ctrl-label" for="matSelect">牌号</label>
+        <select id="matSelect" class="ctrl-select ctrl-select-sm">
+          <option value="">自动识别</option>
+          <option value="TC4">TC4</option>
+          <option value="TA15">TA15</option>
+          <option value="GH4169">GH4169</option>
+          <option value="1Cr18Ni9Ti">1Cr18Ni9Ti</option>
+          <option value="ZL101A">ZL101A</option>
+        </select>
+
+        <label class="ctrl-label" for="thickInput">δ(mm)</label>
+        <input id="thickInput" class="ctrl-input ctrl-input-xs" type="number" step="0.1" min="0.2" max="50" placeholder="自动" />
+
+        <button id="btnRun" class="btn btn-primary" type="button">▶ 运行分析</button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btnExportDocx" class="btn btn-teal" type="button" disabled>导出横屏 Word</button>
+      <button id="btnLlmCfg" class="btn btn-ghost" type="button" title="配置可选的通用冻结基座大模型 API">⚙ 基座API</button>
+    </div>
+  </header>
+
+  <!-- Sub-Navigation View Tabs -->
+  <nav class="subbar">
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="cad" role="tab">图纸解析与标注</button>
+      <button class="tab-btn" data-tab="nest" role="tab">毛料排料 <span id="tabNestBadge" class="tab-badge">--</span></button>
+      <button class="tab-btn" data-tab="book" role="tab">工艺规程书 <span id="tabBookBadge" class="tab-badge">--</span></button>
+      <button class="tab-btn" data-tab="kg" role="tab">知识图谱与标准 <span id="tabKgBadge" class="tab-badge">--</span></button>
+    </div>
+    <div class="status-strip">
+      <span id="statusDot" class="status-dot"></span>
+      <span id="statusText">就绪</span>
+    </div>
+  </nav>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- V5 Proposal Stage Alignment Bar (transparently distinguishes computed vs prototype-substitute steps) -->
+    <div id="v5PipelineBar" class="v5-bar" aria-label="V5 工艺智能体链路状态"></div>
+    <!-- ==================== VIEW 1: CAD + AGENT ==================== -->
+    <section id="view-cad" class="view active">
+      <div class="cad-layout">
+        <!-- Left: CAD Viewport + Production Metrics -->
+        <div class="cad-main">
+          <div class="card viewport-card">
+            <div class="card-head">
+              <div class="vh-left">
+                <strong id="partTitle" class="part-title-text">--</strong>
+                <span id="partTypeTag" class="pill pill-blue">--</span>
+                <span id="thickSrcTag" class="pill pill-muted">--</span>
+              </div>
+              <div id="layerControls2d" class="vh-right">
+                <select id="dimLevelSelect" class="ctrl-select ctrl-select-dim" title="切换多级尺寸标注视图（对照方案 V5）">
+                  <option value="feature">特征标注（已实算）</option>
+                  <option value="bbox">① 外接矩形（已实算）</option>
+                  <option value="full">② 全约束链（DOF=0实算）</option>
+                  <option value="repair">④ 校修小图（示意）</option>
+                </select>
+                <label class="chk-pill"><input type="checkbox" id="chkContour" checked />轮廓</label>
+                <label class="chk-pill"><input type="checkbox" id="chkHoles" checked />孔槽</label>
+                <label class="chk-pill"><input type="checkbox" id="chkCorners" checked />尖角</label>
+                <label class="chk-pill"><input type="checkbox" id="chkAnnots" checked />标注</label>
+                <label class="chk-pill"><input type="checkbox" id="chkBends" checked />折弯线</label>
+              </div>
+              <div id="layerControls3d" class="vh-right hidden">
+                <label class="chk-pill"><input type="checkbox" id="chk3dSolid" checked />实体着色</label>
+                <label class="chk-pill"><input type="checkbox" id="chk3dEdges" checked />尖锐棱边</label>
+                <label class="chk-pill"><input type="checkbox" id="chk3dSpin" />自动旋转</label>
+                <button id="btnReset3d" class="btn btn-xs btn-outline" type="button">重置</button>
+                <input type="file" id="pair2dInput" accept=".dwg,.dxf" hidden />
+                <button id="btnPair2d" class="btn btn-xs btn-outline" type="button" title="为当前 3D 数模配套导入 2D 展开下料图 (.dwg/.dxf)">+配2D图</button>
+              </div>
+            </div>
+
+            <div class="viewport-stage">
+              <div id="pairModeSwitch" class="seg-switch seg-float hidden">
+                <button id="btnView3d" class="seg-btn active" type="button">3D 成品数模</button>
+                <button id="btnView2d" class="seg-btn" type="button">2D 展开毛料</button>
+              </div>
+              <svg id="cadSvg" class="cad-svg" preserveAspectRatio="xMidYMid meet"></svg>
+              <canvas id="cad3dCanvas" class="cad-canvas hidden"></canvas>
+              <div id="hint3d" class="viewport-hint hidden">左键拖动 360° 旋转 · 滚轮缩放 · 红色线为实测高二面角(&gt;38°)待检棱边</div>
+            </div>
+          </div>
+
+          <!-- 6 Production KPI Cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">外形包络 (W×H×Z)</div>
+              <div id="kpiBbox" class="kpi-val">--</div>
+              <div class="kpi-sub">mm</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">净面积（扣内孔）</div>
+              <div id="kpiNetArea" class="kpi-val">--</div>
+              <div id="kpiCutPerim" class="kpi-sub">--</div>
+            </div>
+            <div class="kpi-card kpi-accent">
+              <div class="kpi-label">全表面积（含所有面）</div>
+              <div id="kpiSurfArea" class="kpi-val">--</div>
+              <div id="kpiSurfM2" class="kpi-sub">--</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">实体体积</div>
+              <div id="kpiVol" class="kpi-val">--</div>
+              <div id="kpiVolCm3" class="kpi-sub">--</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">估算单件净重</div>
+              <div id="kpiMass" class="kpi-val">--</div>
+              <div id="kpiDensity" class="kpi-sub">--</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">检出待检特征</div>
+              <div id="kpiFeats" class="kpi-val">--</div>
+              <div id="kpiAnnotsCnt" class="kpi-sub">--</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Agent Command & ReAct Tool Planning Console -->
+        <aside class="cad-side">
+          <div class="card agent-card">
+            <div class="card-head">
+              <strong>智能体动态规划台</strong>
+              <span id="auditBadge" class="pill pill-teal">--</span>
+            </div>
+
+            <div class="cmd-wrap">
+              <div class="cmd-chips">
+                <button class="chip-btn" data-prompt="板材改1200x600允许旋转">1200×600允许旋转</button>
+                <button class="chip-btn" data-prompt="增补荧光渗透探伤">增补荧光探伤</button>
+                <button class="chip-btn" data-prompt="板厚改2.5mm">板厚改2.5mm</button>
+                <button class="chip-btn" data-prompt="为什么选该千分尺和涂料定额？">量具与标准溯源?</button>
+              </div>
+              <div class="cmd-row">
+                <input id="promptInput" class="ctrl-input cmd-input" type="text" placeholder="输入变更指令或工艺质询（如：板材改1200×600允许旋转，加荧光探伤）" />
+                <button id="btnSendPrompt" class="btn btn-primary" type="button">执行</button>
+              </div>
+            </div>
+
+            <div id="agentReply" class="agent-reply"></div>
+
+            <div class="section-mini-head">
+              <span>ReAct 工具规划与审计自修复轨迹</span>
+              <span id="traceCount" class="muted">--</span>
+            </div>
+            <div id="traceList" class="trace-list"></div>
+          </div>
+
+          <div class="card inspect-card">
+            <div class="card-head">
+              <strong id="inspectCardTitle">人工重点检查区域（点击联动标注）</strong>
+              <span id="inspectCount" class="muted">--</span>
+            </div>
+            <div id="inspectList" class="inspect-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: RECTANGULAR NESTING ==================== -->
+    <section id="view-nest" class="view">
+      <div class="card nest-toolbar-card">
+        <div class="nest-form">
+          <div class="nf-item">
+            <label for="sheetW">板材长 W(mm)</label>
+            <input id="sheetW" class="ctrl-input ctrl-input-sm" type="number" value="1000" min="100" max="5000" />
+          </div>
+          <div class="nf-item">
+            <label for="sheetH">板材宽 H(mm)</label>
+            <input id="sheetH" class="ctrl-input ctrl-input-sm" type="number" value="500" min="100" max="5000" />
+          </div>
+          <div class="nf-item">
+            <label for="kerfMm">割缝 (mm)</label>
+            <input id="kerfMm" class="ctrl-input ctrl-input-xs" type="number" value="4" step="0.5" min="0" max="30" />
+          </div>
+          <div class="nf-item">
+            <label for="marginMm">留边 (mm)</label>
+            <input id="marginMm" class="ctrl-input ctrl-input-xs" type="number" value="10" step="1" min="0" max="50" />
+          </div>
+          <div class="nf-item">
+            <label for="qtyInput">排料件数(0=排满)</label>
+            <input id="qtyInput" class="ctrl-input ctrl-input-xs" type="number" value="0" min="0" max="200" />
+          </div>
+          <div class="nf-item">
+            <label for="nestModeSelect">排样模式</label>
+            <select id="nestModeSelect" class="ctrl-select ctrl-select-nest">
+              <option value="true_shape">智能实形/扇环互锁</option>
+              <option value="rectangular">传统矩形外框</option>
+            </select>
+          </div>
+          <label class="chk-pill chk-lg">
+            <input type="checkbox" id="allowRot" />允许 90° 旋转
+          </label>
+          <button id="btnRenest" class="btn btn-primary" type="button">重新排料</button>
+          <span id="nestRollingNote" class="pill pill-muted ml-auto">--</span>
+        </div>
+      </div>
+
+      <div class="nest-kpis">
+        <div class="kpi-card">
+          <div class="kpi-label">排入总件数</div>
+          <div id="nestPlaced" class="kpi-val">--</div>
+          <div id="nestBlankDim" class="kpi-sub">--</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">占用板材张数</div>
+          <div id="nestSheets" class="kpi-val">--</div>
+          <div id="nestAlgo" class="kpi-sub">实形多策略排样</div>
+        </div>
+        <div class="kpi-card kpi-accent">
+          <div class="kpi-label">真实净材利用率</div>
+          <div id="nestNetUtil" class="kpi-val">--</div>
+          <div id="nestGainSub" class="kpi-sub">扣除内孔与切角</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">矩形外框利用率</div>
+          <div id="nestBboxUtil" class="kpi-val">--</div>
+          <div class="kpi-sub">包络对比基准</div>
+        </div>
+      </div>
+
+      <div class="card nest-canvas-card">
+        <div class="card-head">
+          <div class="vh-left">
+            <strong id="nestCanvasTitle">板材实形排布预览</strong>
+            <div id="sheetPager" class="sheet-pager"></div>
+          </div>
+          <div class="vh-right legend-inline">
+            <span class="leg-dot leg-0"></span>0° 轧向
+            <span class="leg-dot leg-180"></span>180° 反向互锁(同轧向)
+            <span class="leg-dot leg-90"></span>90°/270° 旋转件
+          </div>
+        </div>
+        <div class="nest-stage">
+          <svg id="nestSvg" class="nest-svg" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: LANDSCAPE PROCESS BOOK ==================== -->
+    <section id="view-book" class="view">
+      <div class="book-layout">
+        <aside class="card book-toc">
+          <div class="card-head">
+            <strong>规程书目录</strong>
+            <span id="bookPageBadge" class="pill pill-muted">--</span>
+          </div>
+          <div id="bookNavList" class="book-nav-list"></div>
+          <div class="book-pager">
+            <button id="btnBookPrev" class="btn btn-xs btn-outline" type="button">← 上一页</button>
+            <button id="btnBookNext" class="btn btn-xs btn-outline" type="button">下一页 →</button>
+          </div>
+        </aside>
+
+        <div class="book-stage">
+          <div id="bookSheet" class="book-sheet"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: KNOWLEDGE GRAPH & STANDARDS ==================== -->
+    <section id="view-kg" class="view">
+      <div class="card kg-card">
+        <div class="card-head">
+          <div class="vh-left">
+            <strong>航空钣金工艺知识图谱（NetworkX 实时推理路径）</strong>
+            <span id="kgActiveSummary" class="pill pill-blue">--</span>
+          </div>
+          <div class="vh-right legend-inline">
+            <span class="leg-dot leg-mat"></span>材料
+            <span class="leg-dot leg-feat"></span>几何特征
+            <span class="leg-dot leg-op"></span>工序
+            <span class="leg-dot leg-gauge"></span>量具
+            <span class="leg-dot leg-risk"></span>风险
+          </div>
+        </div>
+        <div class="kg-stage">
+          <svg id="kgSvg" class="kg-svg" viewBox="0 0 1100 420" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </div>
+
+      <div class="card std-card">
+        <div class="card-head">
+          <strong>当前命中的国军标 / 行业规范条款</strong>
+          <span id="stdCount" class="muted">--</span>
+        </div>
+        <div id="stdGrid" class="std-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Optional Frozen Base LLM API Modal -->
+  <div id="llmModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-box">
+      <div class="card-head">
+        <strong>通用冻结基座大模型 API 配置（可选 · 零微调）</strong>
+        <button id="btnCloseModal" class="btn btn-xs btn-ghost" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-note">默认离线 ReAct 工具规划模式可直接运行；如需接入外部通用大模型（OpenAI 兼容协议，不微调权重），填写以下参数后将用于增强回答。</p>
+        <div class="form-row">
+          <label for="llmBaseUrl">API Base URL</label>
+          <input id="llmBaseUrl" class="ctrl-input" type="text" placeholder="例如 https://api.openai.com/v1" />
+        </div>
+        <div class="form-row">
+          <label for="llmApiKey">API Key</label>
+          <input id="llmApiKey" class="ctrl-input" type="password" placeholder="sk-..." />
+        </div>
+        <div class="form-row">
+          <label for="llmModel">Model 名称</label>
+          <input id="llmModel" class="ctrl-input" type="text" placeholder="例如 qwen-max / deepseek-chat / gpt-4o-mini" />
+        </div>
+        <div class="form-row">
+          <label for="llmProxy">VPN 代理地址（仅大模型 API 走代理）</label>
+          <input id="llmProxy" class="ctrl-input" type="text" value="127.0.0.1:10808" placeholder="默认 127.0.0.1:10808（自动兼容 HTTP/SOCKS5，留空直连）" />
+        </div>
+        <div id="llmTestResult" class="modal-note hidden" style="padding:8px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;"></div>
+
+        <details class="schema-details">
+          <summary>查看智能体已注册的工具协议（Function Calling JSON Schema）</summary>
+          <pre id="toolSchemaPre" class="schema-pre"></pre>
+        </details>
+      </div>
+      <div class="modal-foot">
+        <button id="btnClearLlm" class="btn btn-outline" type="button">清空并恢复离线</button>
+        <button id="btnTestLlm" class="btn btn-outline" type="button">测试连通</button>
+        <button id="btnSaveLlm" class="btn btn-primary" type="button">保存并应用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay (subtle) -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

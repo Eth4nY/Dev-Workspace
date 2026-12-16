@@ -1,0 +1,13 @@
+flask
+ezdxf
+shapely
+trimesh
+cascadio
+rectpack
+networkx
+python-docx
+openpyxl
+matplotlib
+numpy
+scipy
+pillow

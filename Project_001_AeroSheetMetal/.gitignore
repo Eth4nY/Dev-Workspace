@@ -1,0 +1,21 @@
+# Project_001_AeroSheetMetal local ignores
+# Sensitive / unverified drawings & legacy demo runtime artifacts
+legacy_demo/outputs/
+legacy_demo/exports/
+legacy_demo/uploads/
+legacy_demo/samples/
+legacy_demo/samples_dwg/
+legacy_demo/.local_llm_config.json
+.local_llm_config.json
+*.dwg
+*.DWG
+
+# Python / OS / local scratch
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+tmp/
+.env.local
