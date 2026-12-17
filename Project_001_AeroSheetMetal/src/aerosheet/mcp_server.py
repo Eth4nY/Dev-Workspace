@@ -1,12 +1,13 @@
 """Line-delimited JSON-RPC 2.0 transport for the deterministic L1 tools."""
 
+import argparse
 import json
 import os
 import sys
 
 from aerosheet.audit import ExportBlockedError
 from aerosheet.contracts import TOOL_VERSION, tool_json
-from aerosheet.mcp_tools import call_tool, list_tools
+from aerosheet.mcp_tools import call_tool, list_tools, load_tool_providers
 
 PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28")
 
@@ -97,4 +98,7 @@ if __name__ == "__main__":
     with os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", newline="\n") as protocol:
         with open(os.devnull, "w") as sink:
             os.dup2(sink.fileno(), sys.stdout.fileno())
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--tool-provider", action="append", metavar="MODULE")
+        load_tool_providers(parser.parse_args().tool_provider)
         raise SystemExit(serve_stdio(sys.stdin.buffer, protocol))

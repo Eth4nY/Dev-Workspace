@@ -8,15 +8,26 @@ from tempfile import NamedTemporaryFile
 from aerosheet.contracts import SCHEMA_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
+_ASSETS = ROOT / "data" / "read_only_assets.json"
 
 
 class UnregisteredSampleError(ValueError):
     """No complete, matching declaration exists for this file."""
 
 
+def read_only_assets():
+    manifest = json.loads(_ASSETS.read_text(encoding="utf-8"))
+    root = (ROOT / manifest["root"]).resolve()
+    template = (root / manifest["spec_template"]).resolve()
+    if root.parent != ROOT or not template.is_relative_to(root):
+        raise ValueError("Invalid asset manifest")
+    return root, template
+
+
 def output_path(path, suffix):
     target = Path(path).resolve()
-    if (target.is_relative_to(ROOT / "legacy_demo") or target.suffix.lower() != suffix
+    if (target == _ASSETS.resolve() or target.is_relative_to(read_only_assets()[0])
+            or target.suffix.lower() != suffix
             or (target.exists() and target.stat().st_nlink > 1)):
         raise ValueError("Invalid output path or read-only baseline")
     return target

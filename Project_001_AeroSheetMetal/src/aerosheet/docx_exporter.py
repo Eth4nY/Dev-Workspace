@@ -16,9 +16,8 @@ from aerosheet.contracts import compute_payload_hash, make_meta
 from aerosheet.hlr_projection import projection_matches, render_hlr_section_png
 from aerosheet.materials import resolve_material
 from aerosheet.nesting import render_layout_png, render_part_sketch_png, validate_sheet_layout
-from aerosheet.sample_registry import ROOT, atomic_write, output_path
+from aerosheet.sample_registry import atomic_write, output_path, read_only_assets
 
-_TEMPLATE = ROOT / "legacy_demo" / "templates" / "航空发动机钣金工艺规程书_标准模板.docx"
 _TEMPLATE_SHA = "edf4620821aa3aa22abeabe473ed35de7f2287d0a22cf79441b112635664db59"
 _TOKEN = re.compile(r"{{\s*([^{}]+?)\s*}}|{%.*?%}")
 
@@ -181,7 +180,7 @@ def export_gated_docx(plan, audit_report, out_docx_path, *, parsed=None, nesting
                 if compute_payload_hash(subset) != compute_payload_hash(embedded):
                     raise ExportBlockedError(f"Altered {field}")
     target = output_path(out_docx_path, ".docx")
-    template = Path(template_path or _TEMPLATE)
+    template = Path(template_path or read_only_assets()[1])
     if target == template.resolve():
         raise ExportBlockedError("Refusing to overwrite template")
     # Optional detached inputs must be bound by value or digest in the audited payload.

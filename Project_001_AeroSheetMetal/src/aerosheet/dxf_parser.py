@@ -14,7 +14,7 @@ from aerosheet.sample_registry import UnregisteredSampleError, verify_sample_reg
 
 
 def _edges(entity):
-    # Entity families and ring classification: legacy_demo/engine/cad_parser.py:128-205.
+    # Entity families and ring classification: baseline engine/cad_parser.py:128-205.
     kind = entity.dxftype()
     d = entity.dxf
     if d.is_supported("extrusion") and d.get("extrusion", (0, 0, 1)) != (0, 0, 1):
@@ -58,7 +58,7 @@ def _edges(entity):
 
 
 def _corners(coords, ring):
-    # Angular threshold from legacy_demo/engine/cad_parser.py:244-263.
+    # Angular threshold from baseline engine/cad_parser.py:244-263.
     for i, (x, y) in enumerate(coords):
         a, b = coords[i - 1], coords[(i + 1) % len(coords)]
         angle = abs(math.remainder(math.atan2(a[1] - y, a[0] - x)

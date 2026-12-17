@@ -1,6 +1,6 @@
 """Deterministic aerospace sheet-metal alloy registry (R2/R4).
 
-Replaces silent TC4/4.43 fallback observed in legacy_demo/engine/cad_parser.py:6-32,222-223.
+Replaces silent TC4/4.43 fallback observed in baseline engine/cad_parser.py:6-32,222-223.
 """
 
 from __future__ import annotations

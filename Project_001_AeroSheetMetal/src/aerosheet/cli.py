@@ -10,7 +10,7 @@ from typing import Any, Sequence
 from aerosheet.audit import audit_process_plan, authorize_spec_export
 from aerosheet.contracts import tool_json
 from aerosheet.materials import resolve_material
-from aerosheet.mcp_tools import call_tool, list_tools
+from aerosheet.mcp_tools import call_tool, list_tools, load_tool_providers
 from aerosheet.nesting import validate_sheet_layout
 
 
@@ -23,11 +23,18 @@ def _emit_json(data: Any) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="aerosheet", description="AeroSheetMetal L1 CLI")
+    bootstrap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    bootstrap.add_argument("--tool-provider", action="append", metavar="MODULE")
+    options, _ = bootstrap.parse_known_args(argv)
+    load_tool_providers(options.tool_provider)
+    parser = argparse.ArgumentParser(prog="aerosheet", parents=[bootstrap], allow_abbrev=False)
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_mat = sub.add_parser("resolve-material", help="Resolve aerospace alloy grade")
-    p_mat.add_argument("--grade", required=True)
+    material = p_mat.add_mutually_exclusive_group(required=True)
+    material.add_argument("--grade")
+    material.add_argument("--input")
+    p_mat.set_defaults(tool="resolve_material")
 
     p_nest = sub.add_parser("validate-nesting", help="Validate nesting collision and kerf")
     p_nest.add_argument("--input", required=True)
@@ -41,15 +48,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     sub.add_parser("list-tools", help="List available MCP tool schemas")
 
-    commands = ("validate_knowledge_db", "parse_dxf_2d", "optimize_sheet_nesting", "export_gated_docx")
-    wave2b = ("parse_step_3d", "project_hlr_section", "plan_process_from_kg")
-    for tool in commands + wave2b:
+    pretty = ("validate_knowledge_db", "parse_dxf_2d", "optimize_sheet_nesting", "export_gated_docx")
+    for descriptor in list_tools():
+        tool = descriptor["name"]
+        if tool == "resolve_material":
+            continue
         command = sub.add_parser(tool.replace("_", "-"))
         command.add_argument("--input", required=True, help="JSON file containing tool arguments")
         command.set_defaults(tool=tool)
 
     args = parser.parse_args(argv)
-    if args.command == "resolve-material":
+    if args.command == "resolve-material" and args.grade is not None:
         _emit_json(resolve_material(args.grade))
     elif args.command == "validate-nesting":
         _emit_json(validate_sheet_layout(_read_json(args.input)))
@@ -61,7 +70,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         _emit_json(list_tools())
     else:
         value = call_tool(args.tool, _read_json(args.input))
-        if args.tool in wave2b:
+        if args.tool not in pretty:
             print(tool_json(value))
         else:
             _emit_json(value)

@@ -4,15 +4,13 @@ Antigravity-Gemini 维护本总纲。执行与审阅按 [工作区规则](AGENTS
 
 ## 当前待审与交接队列
 
-仅限闸口任务。Gemini 初审后，用户切到 Claude 发“终审待审区”，Claude 本人在本区回填结论并同步[第 5 节终审列](#5-任务派发与终审流水记录)。
+仅限闸口任务。请切到 Claude 发“终审待审区”，由 Claude 本人回填结论并同步[第 5 节](#5-任务派发与终审流水记录)。
 
-当前无待终审项（`PROG-001` / `PROG-002` 已于 2026-12-16 经 Claude **有条件通过**并放行 Wave 1，全文见[终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md)与[第 5 节](#5-任务派发与终审流水记录)）。
-
-- **条件落实状态**：
-  - **C1（已闭环）**：用户已核实 `legacy_demo/templates/` 下 3 份 DOCX 均为旧 Demo 作者自制合成模板（不含厂内涉密原件），已在[资产来源与脱敏登记表](Project_001_AeroSheetMetal/docs/asset_provenance_registry.md)留档 SHA-256 并保留跟踪；同时更正 `ef4cd73` 口径为“排除 `.dwg`/样件/产物/密钥，仅跟踪已登记自制模板”。当前仍未配置远端。
-  - **C4（已闭环）**：已修订[§1.6 Wave 2](#16-围绕-project_001_aerosheetmetal-的模块推进路线)，中台收敛为 P1 模型目录/路由 + P4 工具注册/会话回放 MVP、P3 仅样件脱敏登记、P2 仅 6 库 Schema 校验，完整中台移至 Wave 3。
-  - **C2 / C3（已闭环）**：五大 P0 红绿 TDD、四态签发门禁、DSH 提交 `d87fa15ef2c7`（MIT）离线镜像、17 项离线轮子缓存与零依赖 JSON-RPC 2.0 `stdio` MCP 服务端均已达成，无 DSH 环境下全量 **33 passed**（见 [toolchain_lock_baseline.md](Project_001_AeroSheetMetal/docs/toolchain_lock_baseline.md)、[dsh_offline_lock.md](Project_001_AeroSheetMetal/docs/dsh_offline_lock.md)）。
-- **工程红线（R1–R8）**：R1 依赖单向、R2 确定性优先、R3 签发闸门、R4 禁静默回退、R5 legacy 只读不引用、R6 数据红线、R7 零外联、R8 契约可复现，违反任一项初审即不通过。
+- **待终审项（WAVE2 里程碑验收：2A + 2B + 2C）**：[WAVE2A](Project_001_AeroSheetMetal/docs/WAVE2A.md)（`79cfc27`）· [WAVE2B](Project_001_AeroSheetMetal/docs/WAVE2B.md)（`fc9f2e7`）· [WAVE2C](Project_001_AeroSheetMetal/docs/WAVE2C.md)（本提交）
+- **交付摘要**：双试点件端到端闭环（TC4 支架 2D DXF + GH4169 带翻边筒体 3D STEP/OCCT HLR 半剖/NetworkX 图谱 7 工序）→ 排料 → 四级审计 → 真模板横屏 A4 Word 签发（0 残余占位符、拒签零落盘）；C4 收窄最小中台落独立子包 `src/aerosheet_platform/`（离线冻结模型管理 + 15 工具/2 Skill 注册表 + DSH `d87fa15ef2c7` 脱敏配置生成校验）；零新增 Wave 2C 依赖（共 27 离线哈希 wheel）。
+- **验证与红线**：`.venv` 独立复跑 `pytest -v` **150 passed**（2A 60 → 2B 85 → 2C 150）；L1 11 工具 / 挂载平台 15 工具均过真实 MCP `stdio` 三端同源与 Schema 校验；AST 静态守卫确认 R1（L1 零反向引用平台/DSH）、R2–R8 全绿，未改 `AGENTS.md`/`00`/`legacy_demo/`，新增 `LOG-20261217-001` 入[复利日志](01_全局复利与踩坑日志.md#log-20261217-001工具原名与客户端公开名称)。
+- **决策点与未决风险**：1) 审批 Wave 2 里程碑退出并放行阶段二/Wave 3；2) 确认当前边界（Node/Cordis 宿主运行、实机 GPU 推理与桌面 Word 跨端分页留待阶段二联调；展开毛料未计翻边展长与成形余量，图谱定额为合成验证数据）。
+- **Claude 终审结论**：待 Claude 本人填写
 
 ## 1. 大项目背景与总目标
 
@@ -124,7 +122,7 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 
 | 当前设备 | 分支 | 最新提交 | 同步状态 | 下一步待办 |
 | --- | --- | --- | --- | --- |
-| MacBook M4 | main | `79cfc27` → 本次提交 Wave 2B（筒体 3D STEP + OCCT HLR 半剖 + NetworkX 工艺知识图谱端到端受控 Word 签发闭环，11 工具 / 85 passed） | 本地提交，未配置远端 | 按需进入 Wave 2C（C4 收窄版 P1 模型目录/路由 MVP + P4 工具注册/会话回放 MVP），或视需要合并提审 Claude |
+| MacBook M4 | main | `fc9f2e7` → 本次提交 Wave 2C（C4 最小中台离线模型/工具与 Skill 注册表 + DSH 离线契约实测，15 工具 / 150 passed，Wave 2 整体已入队） | 本地提交，未配置远端 | 切到 Claude 发送“终审待审区”验收 Wave 2（2A/2B/2C）里程碑并决定 Wave 3 启动 |
 
 交接前运行 `git status --short --branch` 和 `git log -1 --oneline`。交接消息附实际提交短哈希、验证结果和待办。看板记录所交付的工作提交。
 
@@ -136,7 +134,7 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 
 | 编号 | 项目名及相对路径 | 目标 | 执行人 | 状态 | 验收依据 |
 | --- | --- | --- | --- | --- | --- |
-| Project_001 | [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md) | 航空发动机钣金智能工艺平台主工程（DSH Cordis + Python MCP 架构、10 大通用工具库、6 大库图谱与规程书导出） | Codex / Antigravity-Gemini | Wave 2B 完成（支架 2D DXF + 筒体 3D STEP/HLR/KG 双类件受控 Word 闭环，11 工具 / 85 passed） | [WAVE2B 复验](Project_001_AeroSheetMetal/docs/WAVE2B.md) · [WAVE2A 复验](Project_001_AeroSheetMetal/docs/WAVE2A.md) · [终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md) |
+| Project_001 | [Project_001_AeroSheetMetal](Project_001_AeroSheetMetal/README.md) | 航空发动机钣金智能工艺平台主工程（DSH Cordis + Python MCP 架构、10 大通用工具库、6 大库图谱与规程书导出） | Codex / Antigravity-Gemini | Wave 2 全量完工待终审（双类件闭环 + C4 最小中台，15 工具 / 150 passed） | [WAVE2C 复验](Project_001_AeroSheetMetal/docs/WAVE2C.md) · [WAVE2B 复验](Project_001_AeroSheetMetal/docs/WAVE2B.md) · [WAVE2A 复验](Project_001_AeroSheetMetal/docs/WAVE2A.md) · [终审意见](Project_001_AeroSheetMetal/docs/PROG-001-002_终审意见.md) |
 
 ## 5. 任务派发与终审流水记录
 
@@ -155,6 +153,7 @@ Codex 已对只读基线 `Project_001_AeroSheetMetal/legacy_demo/` 完成代码�
 | 2026-12-16 / WAVE1B-C3 | Antigravity-Gemini → Codex | 彻底闭环 C3：Gemini 锁定 DSH `d87fa15ef2c744cab21b4684eb7bd3d882c36a39`（MIT）并落盘离线镜像与 17 个 wheel 缓存（`offline_mirrors/` 严格忽略，见[dsh_offline_lock.md](Project_001_AeroSheetMetal/docs/dsh_offline_lock.md)）；Codex 纯离线实现零依赖 JSON-RPC 2.0 `stdio` MCP 服务端（`src/aerosheet/mcp_server.py`）、脱敏 DSH 接入模板与 `tests/test_mcp_c3_parity.py`，无 DSH 环境下全量 `pytest` **33 passed**，三端同源与 R1–R8 守卫通过。 | 2026-12-16 通过（Gemini 独立复跑 `.venv` `pytest` 33 passed） | 不适用 |
 | 2026-12-16 / WAVE2A | Antigravity-Gemini → Codex | C4 最小 6 库基座 + 支架件 2D DXF 端到端受控 Word 签发闭环：新增锁版依赖 `ezdxf==1.4.5`、`python-docx==1.2.0`、`pillow==13.0.0`（共 24 个离线哈希轮子）；实现 `knowledge_db.py`、`sample_registry.py`、`dxf_parser.py`、`docx_exporter.py` 并升级 `nesting.py`，累计 8 个三端同源 MCP 工具；合成 TC4 支架（160×86×1.5 mm）单板排 30 件（外框 82.56%/净材 77.10%）、审计 `pass`、真模板导出 4 工序卡/5 简图/0 残余占位符，拒签零落盘；全量 `pytest` **60 passed**（见 [WAVE2A.md](Project_001_AeroSheetMetal/docs/WAVE2A.md)）。 | 2026-12-16 通过（Gemini 独立复跑 `.venv` `pytest` 60 passed） | 不适用 |
 | 2026-12-17 / WAVE2B | Antigravity-Gemini → Codex | 第 2 类试点件（筒体/环形件）3D STEP + OCCT HLR 隐线半剖 + NetworkX 工艺知识图谱闭环：新增锁版依赖 `cadquery-ocp==7.8.1.1.post1`（仅 1 传递依赖 `cadquery_vtk==9.3.1`）与 `networkx==3.7`（累计 27 个离线哈希轮子）；实现 `step_parser.py`、`hlr_projection.py`、`process_kg.py` 并升级 `docx_exporter.py` 与 `mcp_server.py`（隔离原生 OCCT stdout 诊断），累计 11 个三端同源 MCP 工具；合成 GH4169 带翻边筒体（Φ176/Φ160/Φ156×140 mm，δ=2.0 mm，净重 1214.81 g，展开 496.37×140 mm）HLR 7 可见/9 隐藏/14 剖面边，图谱 47 节点激活 34 节点生成 7 道工序，1250×1000 mm 单板排 14 件（净利用率 77.83%）、审计 `pass`、真模板导出 7 工序卡/8 嵌入 PNG/0 残余占位符，超量程/未知材料/篡改拒签零落盘；全量 `pytest` **85 passed**（见 [WAVE2B.md](Project_001_AeroSheetMetal/docs/WAVE2B.md)）。 | 2026-12-17 通过（Gemini 独立复跑 `.venv` `pytest` 85 passed + CLI 预览导出复验） | 不适用 |
+| 2026-12-17 / WAVE2C | Antigravity-Gemini → Codex | Wave 2 收官（C4 最小中台 + DSH `d87fa15ef2c7` 离线契约实测 + Wave 2 里程碑入队）：零新增外部依赖（维持 27 离线哈希轮子）；`src/aerosheet/` 仅加通用插件钩子保持零反向依赖；新增 `src/aerosheet_platform/`（5 模块）、2 份试点件标准 Skill 与 4 个三端同源平台工具（累计默认 11 L1 / 挂载 15 MCP 工具）；覆盖离线冻结模型目录/路由/R7 拦截/R2 防改写、15 工具与仿真异步契约登记、DSH 脱敏配置包生成与校验及真实 MCP `stdio` 子进程联调；追加 [LOG-20261217-001](01_全局复利与踩坑日志.md#log-20261217-001工具原名与客户端公开名称)；全量 `pytest` **150 passed**（见 [WAVE2C.md](Project_001_AeroSheetMetal/docs/WAVE2C.md)）。 | 2026-12-17 通过（Gemini 独立复跑 `.venv` `pytest` 150 passed，随 Wave 2A/2B 合并入队终审） | 待终审（Wave 2 里程碑） |
 
 > 2026-12-15 变更说明｜迁移至 Workspace，引入三角色协作、双向修订、总纲接力与跨端目录白名单，详见总纲 GOV-001，已由 Antigravity-Claude 终审（2026-12-16 有条件通过，4 项条件已随 GOV-004 落实）。
 

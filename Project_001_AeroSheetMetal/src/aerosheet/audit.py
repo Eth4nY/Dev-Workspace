@@ -1,7 +1,7 @@
 """Deterministic 4-level process audit engine and formal export gate (R2/R3/R4/C2).
 
 Eliminates production fault injection and unconditional pass-logging observed in
-legacy_demo/engine/agent_orchestrator.py:474-527 and legacy_demo/engine/knowledge_graph.py:606-635.
+baseline engine/agent_orchestrator.py:474-527 and baseline engine/knowledge_graph.py:606-635.
 """
 
 from __future__ import annotations

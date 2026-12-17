@@ -1,5 +1,7 @@
 """One catalog for CLI, SDK dispatch and the stdio transport."""
 
+import importlib
+import os
 from copy import deepcopy
 
 from jsonschema import Draft202012Validator
@@ -19,15 +21,19 @@ _VECTOR = {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3
 _NULLABLE_STRING = ["string", "null"]
 
 
-def _tool(function, output, description, required, **optional):
+def describe_tool(function, output_schema, description, required, **optional):
     schema = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object", "additionalProperties": False, "required": list(required),
         "properties": {k: v if isinstance(v, dict) else {"type": v} for k, v in {**required, **optional}.items()},
     }
     descriptor = dict(name=function.__name__, description=description,
-                      inputSchema=schema, outputSchema=SCHEMAS[output])
-    return function, descriptor
+                      inputSchema=schema, outputSchema=output_schema)
+    return descriptor
+
+
+def _tool(function, output, description, required, **optional):
+    return function, describe_tool(function, SCHEMAS[output], description, required, **optional)
 
 
 _TOOLS = dict([
@@ -66,6 +72,42 @@ _TOOLS = dict([
           template_path=_NULLABLE_STRING, work_dir=_NULLABLE_STRING),
 ])
 _BY_NAME = {fn.__name__: fn for fn in _TOOLS}
+
+
+BUILTIN_NAMES = frozenset(_BY_NAME)
+_LOADED = set()
+
+
+def register_tool(function, output_schema, description, required, **optional):
+    """Register a trusted Python tool at startup. Never replace an existing name."""
+    name = function.__name__
+    if name in _BY_NAME or function in _TOOLS:
+        raise ValueError(f"Duplicate tool: {name}")
+    descriptor = describe_tool(function, output_schema, description, required, **optional)
+    for key in ("inputSchema", "outputSchema"):
+        Draft202012Validator.check_schema(descriptor[key])
+    _TOOLS[function] = deepcopy(descriptor)
+    _BY_NAME[name] = function
+
+
+def load_tool_providers(module_names=None):
+    """Load explicitly trusted modules once, rolling back partial registrations."""
+    if module_names is None:
+        module_names = os.environ.get("AEROSHEET_TOOL_PROVIDERS", "")
+    if isinstance(module_names, str):
+        module_names = module_names.split(",")
+    for item in module_names:
+        module = item.strip()
+        if not module or module in _LOADED:
+            continue
+        before = set(_BY_NAME)
+        try:
+            importlib.import_module(module).register_tools(register_tool)
+        except Exception:
+            for name in _BY_NAME.keys() - before:
+                del _TOOLS[_BY_NAME.pop(name)]
+            raise
+        _LOADED.add(module)
 
 
 def list_tools():

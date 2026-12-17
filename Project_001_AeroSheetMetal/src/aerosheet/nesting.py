@@ -1,6 +1,6 @@
 """Deterministic nesting collision, boundary, and kerf validator (C2 P0-4).
 
-Replaces flawed `distance < kerf_mm - 0.15` predicate observed in legacy_demo/engine/nester.py:203-258.
+Replaces flawed `distance < kerf_mm - 0.15` predicate observed in baseline engine/nester.py:203-258.
 """
 
 from __future__ import annotations
@@ -209,7 +209,7 @@ def _orient(part, angle):
 
 
 def _grid_candidates(w, h, width, height, gap, rotate_ok):
-    # Two-strip search adapted from legacy_demo/engine/nester.py:129-186.
+    # Two-strip search adapted from baseline engine/nester.py:129-186.
     def grid(angle, x, y, zone_w, zone_h):
         dx, dy = (h, w) if angle else (w, h)
         cols = int((zone_w + gap + 1e-9) / (dx + gap))
@@ -236,7 +236,7 @@ def _grid_candidates(w, h, width, height, gap, rotate_ok):
 
 
 def _interlock_candidates(shapes, width, height, gap):
-    # Alternating pitch concept: legacy_demo/engine/nester.py:203-220,261-279.
+    # Alternating pitch concept: baseline engine/nester.py:203-220,261-279.
     # Use solid exteriors. Even zero kerf may never permit positive-area overlap.
     first = Polygon(shapes[0].exterior)
     second = Polygon(shapes[180].exterior)
