@@ -108,6 +108,9 @@ def test_handshake_and_tool_schemas_without_dsh(rpc, version):
         "authorize_spec_export": ["plan", "audit_report"],
         "validate_knowledge_db": ["db_bundle"],
         "parse_dxf_2d": ["dxf_path"],
+        "parse_step_3d": ["step_path"],
+        "project_hlr_section": ["step_path"],
+        "plan_process_from_kg": ["geometry"],
         "optimize_sheet_nesting": ["part_polygon"],
         "export_gated_docx": ["plan", "audit_report", "out_docx_path"],
     }

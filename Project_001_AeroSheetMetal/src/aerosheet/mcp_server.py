@@ -1,10 +1,11 @@
 """Line-delimited JSON-RPC 2.0 transport for the deterministic L1 tools."""
 
 import json
+import os
 import sys
 
 from aerosheet.audit import ExportBlockedError
-from aerosheet.contracts import TOOL_VERSION
+from aerosheet.contracts import TOOL_VERSION, tool_json
 from aerosheet.mcp_tools import call_tool, list_tools
 
 PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28")
@@ -19,7 +20,7 @@ def _tool_result(params: dict) -> dict:
     arguments = params.get("arguments", {})
     value = call_tool(name, arguments)
     return {
-        "content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False, allow_nan=False)}],
+        "content": [{"type": "text", "text": tool_json(value)}],
         "structuredContent": value,
         "isError": False,
     }
@@ -91,5 +92,9 @@ def serve_stdio(stdin, stdout) -> int:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-    raise SystemExit(serve_stdio(sys.stdin.buffer, sys.stdout))
+    # Reserve a private pipe for JSON-RPC. Native OCCT diagnostics write directly
+    # to fd 1, bypassing Python's redirect_stdout and potentially leaking paths.
+    with os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", newline="\n") as protocol:
+        with open(os.devnull, "w") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
+        raise SystemExit(serve_stdio(sys.stdin.buffer, protocol))

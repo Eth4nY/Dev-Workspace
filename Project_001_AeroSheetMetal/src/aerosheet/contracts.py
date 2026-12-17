@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 
 SCHEMA_VERSION = "1.0.0"
 TOOL_VERSION = "0.1.0"
-RULESET_VERSION = "2026.12-wave2a"
+RULESET_VERSION = "2026.12-wave2b"
 
 
 class AuditStatus(str, Enum):
@@ -300,3 +300,61 @@ SCHEMAS.update(
         residual_placeholder_count={"const": 0}, embedded_image_count=_COUNT, operation_card_count=_COUNT,
         audit_status={"const": "pass"}, payload_hash=_HASH),
 )
+
+
+def _object(**properties):
+    return {"type": "object", "properties": properties, "required": list(properties),
+            "additionalProperties": False}
+
+
+def _array(items, minimum=0, **limits):
+    return {"type": "array", "items": items, "minItems": minimum, **limits}
+
+
+_DIRECTION = _array(_NUMBER, 3, maxItems=3)
+_POSITIVE = {"type": "number", "exclusiveMinimum": 0}
+_LINES = _array(_array(_RING["items"], 2), 1)
+_MATERIAL_STATUS = {"enum": ["pass", "unknown"]}
+_MATERIAL_ERROR = {"enum": [None, "UNKNOWN_MATERIAL_GRADE"]}
+_STEP_DIMS = ("bbox_w_mm", "bbox_h_mm", "bbox_z_mm", "outer_diameter_mm", "barrel_outer_diameter_mm",
+              "inner_diameter_mm", "height_mm", "thickness_mm", "volume_mm3", "volume_cm3",
+              "total_surface_area_mm2", "total_surface_area_m2")
+
+STEP_3D_SCHEMA = _result_schema(
+    tool_name={"const": "parse_step_3d"}, revision_id=_HASH, filename=_TEXT, unit={"const": "mm"},
+    part_family={"enum": ["cylinder_ring", "flanged_cylinder"]},
+    axis_direction=_DIRECTION, axis_origin_mm=_DIRECTION, flange_outer_diameter_mm={"type": ["number", "null"]},
+    material=_TEXT, material_status=_MATERIAL_STATUS, error_code=_MATERIAL_ERROR,
+    density_g_cm3={"type": ["number", "null"]}, mass_g={"type": ["number", "null"]},
+    developed_blank=_object(mean_diameter_mm=_POSITIVE, unfolded_length_mm=_POSITIVE,
+                            unfolded_width_mm=_POSITIVE, outer=_array(_RING["items"], 4, maxItems=4),
+                            holes=_array(_RING), is_estimated={"const": True}),
+    **dict.fromkeys(_STEP_DIMS, _POSITIVE))
+HLR_SECTION_SCHEMA = _result_schema(
+    tool_name={"const": "project_hlr_section"}, revision_id=_HASH, unit={"const": "mm"},
+    view_direction=_DIRECTION, section_plane_normal=_DIRECTION, bbox_2d=_array(_NUMBER, 4, maxItems=4),
+    annotations=_object(section={"const": "A-A"}, inner=_TEXT, outer=_TEXT, barrel=_TEXT,
+                        height=_TEXT, thickness=_TEXT),
+    visible_polylines=_LINES, hidden_polylines=_LINES, section_polylines=_LINES, hatch_polylines=_LINES,
+    png_sha256={"anyOf": [_HASH, {"type": "null"}]}, png_bytes=_COUNT,
+    **dict.fromkeys(("visible_edge_count", "hidden_edge_count", "section_edge_count"),
+                    {"type": "integer", "minimum": 1}))
+_OPERATION = _object(op_no=_TEXT, code=_TEXT, name=_TEXT, center=_TEXT, equip=_TEXT, tools=_TEXT,
+                     aux=_TEXT, std_ref=_TEXT, prep=_array(_TEXT), steps=_array(_TEXT), risks=_array(_TEXT))
+_PLAN = _object(revision_id=_TEXT, part_no=_TEXT, part_name=_TEXT, part_type=_TEXT, material=_TEXT,
+                material_status=_MATERIAL_STATUS, unit={"const": "mm"}, geometry={"type": "object"},
+                gauges=_array(_object(id=_TEXT, type=_TEXT, spec=_TEXT, max_range_mm=_POSITIVE, reason=_TEXT)),
+                auxiliaries=_array(_object(name=_TEXT, quota=_TEXT, calc_basis=_TEXT)),
+                operations=_array(_OPERATION), knowledge_hash=_HASH, route_path_ids=_array(_TEXT))
+_PLAN["properties"].update(nesting_layout=SCHEMAS["sheet_nesting"], hlr_projection=HLR_SECTION_SCHEMA)
+PROCESS_KG_SCHEMA = _result_schema(
+    tool_name={"const": "plan_process_from_kg"}, plan=_PLAN, material_status=_MATERIAL_STATUS,
+    error_code=_MATERIAL_ERROR, graph_node_count=_COUNT, graph_edge_count=_COUNT,
+    route_path_ids=_array(_TEXT), activated_node_ids=_array(_TEXT),
+    activated_edges=_array(_object(source=_TEXT, target=_TEXT, type=_TEXT)))
+SCHEMAS.update(step_3d=STEP_3D_SCHEMA, hlr_section=HLR_SECTION_SCHEMA, process_kg=PROCESS_KG_SCHEMA)
+
+
+def tool_json(value):
+    """Identical UTF-8 JSON payload for CLI and the MCP text block."""
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)

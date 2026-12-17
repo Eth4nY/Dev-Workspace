@@ -8,10 +8,14 @@ from aerosheet.audit import audit_process_plan, authorize_spec_export
 from aerosheet.contracts import SCHEMAS
 from aerosheet.docx_exporter import export_gated_docx
 from aerosheet.dxf_parser import parse_dxf_2d
+from aerosheet.step_parser import parse_step_3d
+from aerosheet.hlr_projection import project_hlr_section
+from aerosheet.process_kg import plan_process_from_kg
 from aerosheet.knowledge_db import validate_knowledge_db
 from aerosheet.materials import resolve_material
 from aerosheet.nesting import optimize_sheet_nesting, validate_sheet_layout
 
+_VECTOR = {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
 _NULLABLE_STRING = ["string", "null"]
 
 
@@ -19,7 +23,7 @@ def _tool(function, output, description, required, **optional):
     schema = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object", "additionalProperties": False, "required": list(required),
-        "properties": {k: {"type": v} for k, v in {**required, **optional}.items()},
+        "properties": {k: v if isinstance(v, dict) else {"type": v} for k, v in {**required, **optional}.items()},
     }
     descriptor = dict(name=function.__name__, description=description,
                       inputSchema=schema, outputSchema=SCHEMAS[output])
@@ -40,13 +44,25 @@ _TOOLS = dict([
     _tool(parse_dxf_2d, "dxf_2d", "Measure a flat DXF in mm, optionally checking provenance.",
           dict(dxf_path="string"), material=_NULLABLE_STRING, thickness_mm=["number", "null"],
           sample_registry_path=_NULLABLE_STRING, strict_registry="boolean"),
+    _tool(parse_step_3d, "step_3d", "Measure a single hollow cylindrical STEP solid.",
+          dict(step_path="string"), material=_NULLABLE_STRING,
+          sample_registry_path=_NULLABLE_STRING, strict_registry="boolean"),
+    _tool(project_hlr_section, "hlr_section", "Project side HLR and a true axial section.",
+          dict(step_path="string"), view_direction=_VECTOR, section_plane_normal=_VECTOR,
+          out_png_path=_NULLABLE_STRING, sample_registry_path=_NULLABLE_STRING, strict_registry="boolean"),
+    _tool(plan_process_from_kg, "process_kg", "Trace a synthetic process route through the offline graph.",
+          dict(geometry="object"), material=_NULLABLE_STRING, part_no="string", part_name="string",
+          revision_id="string", nesting_layout=["object", "null"], hlr_projection=["object", "null"],
+          db_bundle=["object", "null"]),
     _tool(optimize_sheet_nesting, "sheet_nesting", "Optimize and validate a repeatable sheet pattern.",
-          dict(part_polygon="array"), holes=["array", "null"], sheet_w_mm="number",
+          dict(part_polygon={"anyOf": [{"type": "array"},
+                                       SCHEMAS["step_3d"]["properties"]["developed_blank"]]}),
+          holes=["array", "null"], sheet_w_mm="number",
           sheet_h_mm="number", margin_mm="number", kerf_mm="number", allow_rotation="boolean",
           target_quantity="integer"),
     _tool(export_gated_docx, "docx_receipt", "Fill a registered Word template after authorization.",
           dict(plan="object", audit_report="object", out_docx_path="string"),
-          parsed=["object", "null"], nesting=["object", "null"],
+          parsed=["object", "null"], nesting=["object", "null"], hlr=["object", "null"],
           template_path=_NULLABLE_STRING, work_dir=_NULLABLE_STRING),
 ])
 _BY_NAME = {fn.__name__: fn for fn in _TOOLS}

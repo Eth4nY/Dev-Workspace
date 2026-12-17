@@ -3,6 +3,7 @@
 import json
 from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from aerosheet.contracts import SCHEMA_VERSION
 
@@ -64,3 +65,11 @@ def verify_sample_registered(sample_path, registry_path):
                 and _complete(entry)):
             return entry
     raise UnregisteredSampleError("Unregistered sample or SHA-256 mismatch")
+
+
+def atomic_write(target, data):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=target.parent, delete_on_close=False) as temp:
+        temp.write(data)
+        temp.close()
+        Path(temp.name).replace(target)

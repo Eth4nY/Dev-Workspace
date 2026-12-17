@@ -19,6 +19,9 @@ from aerosheet.contracts import (
 from aerosheet.materials import UnknownMaterialError, resolve_material, resolve_material_strict
 from aerosheet.docx_exporter import export_gated_docx
 from aerosheet.dxf_parser import parse_dxf_2d
+from aerosheet.step_parser import parse_step_3d
+from aerosheet.process_kg import plan_process_from_kg
+from aerosheet.hlr_projection import project_hlr_section, render_hlr_section_png
 from aerosheet.knowledge_db import load_seed_db, validate_knowledge_db
 from aerosheet.nesting import (
     optimize_sheet_nesting,
@@ -59,6 +62,10 @@ __all__ = [
     "load_seed_db",
     "optimize_sheet_nesting",
     "parse_dxf_2d",
+    "parse_step_3d",
+    "plan_process_from_kg",
+    "project_hlr_section",
+    "render_hlr_section_png",
     "register_sample",
     "render_layout_png",
     "render_part_sketch_png",

@@ -13,9 +13,10 @@ from docx.text.paragraph import Paragraph
 
 from aerosheet.audit import ExportBlockedError, authorize_spec_export
 from aerosheet.contracts import compute_payload_hash, make_meta
+from aerosheet.hlr_projection import projection_matches, render_hlr_section_png
 from aerosheet.materials import resolve_material
 from aerosheet.nesting import render_layout_png, render_part_sketch_png, validate_sheet_layout
-from aerosheet.sample_registry import ROOT, output_path
+from aerosheet.sample_registry import ROOT, atomic_write, output_path
 
 _TEMPLATE = ROOT / "legacy_demo" / "templates" / "航空发动机钣金工艺规程书_标准模板.docx"
 _TEMPLATE_SHA = "edf4620821aa3aa22abeabe473ed35de7f2287d0a22cf79441b112635664db59"
@@ -90,7 +91,7 @@ def _card_fields(op, index):
     return fields
 
 
-def _populate(doc, plan, gate, part, layout):
+def _populate(doc, plan, gate, part, layout, projection):
     operations = [_card_fields(op, i) for i, op in enumerate(plan["operations"])]
     if not operations:
         raise ExportBlockedError("No operation cards")
@@ -102,6 +103,12 @@ def _populate(doc, plan, gate, part, layout):
                   rolling_note=layout.get("strategy"), nest_summary=(
                       f"{layout['placed_count']} 件/板，净利用率 {layout['net_utilization_pct']:.2f}%"
                       if "net_utilization_pct" in layout else None))
+    if "developed_blank" in part:
+        blank = part["developed_blank"]
+        length, width = blank["unfolded_length_mm"], blank["unfolded_width_mm"]
+        fields.update(parse_mode="STEP / OCCT", thickness_source="同轴圆柱半径差",
+                      net_area_mm2=length * width, total_cut_perimeter_mm=2 * (length + width),
+                      rolling_note=f"{layout.get('strategy', '')} 筒身估算，未计翻边余量")
     directory, materials, header, card = doc.tables[2:]
     _rows(directory, operations, "op")
     gauges, auxiliaries = materials.cell(0, 0).tables
@@ -129,8 +136,12 @@ def _populate(doc, plan, gate, part, layout):
         for item in (header._tbl, spacer, card._tbl):
             body.insert_element_before(deepcopy(item), "w:sectPr")
         top, detail = doc.tables[-2:]
-        _picture(detail, 0, render_part_sketch_png, part if "outer" in part else None,
-                 op_label=f"OP {op['op_no']}")
+        label = f"OP {op['op_no']}"
+        if projection:
+            _picture(detail, 0, render_hlr_section_png, projection, op_label=label)
+        else:
+            _picture(detail, 0, render_part_sketch_png, part if "outer" in part else None,
+                     op_label=label)
         values = {**fields, **{f"op.{k}": v for k, v in op.items()}}
         _fill(top._tbl, top, values)
         _fill(detail._tbl, detail, values)
@@ -149,13 +160,26 @@ def _package(doc):
     return normalized.getvalue()
 
 
-def export_gated_docx(plan, audit_report, out_docx_path, *, parsed=None, nesting=None,
+def export_gated_docx(plan, audit_report, out_docx_path, *, parsed=None, nesting=None, hlr=None,
                       template_path=None, work_dir=None):
     gate = authorize_spec_export(plan, audit_report)
     if not gate["authorized"]:
         raise ExportBlockedError(", ".join(gate["block_reasons"]))
-    if (plan.get("parsed_hash") and parsed is None) or (plan.get("nesting_hash") and nesting is None):
-        raise ExportBlockedError("Missing hash-bound attachment")
+    for key, field, value in (("parsed_hash", "geometry", parsed),
+                              ("nesting_hash", "nesting_layout", nesting),
+                              ("hlr_hash", "hlr_projection", hlr)):
+        embedded = plan.get(field)
+        if key in plan:
+            if value is None or compute_payload_hash(value) != plan[key]:
+                raise ExportBlockedError(f"Missing or altered {field}")
+        if value is not None:
+            if not value or (embedded is None and key not in plan):
+                raise ExportBlockedError(f"Unbound {field}")
+            if embedded is not None:
+                # A digest-bound detailed parse may supplement an audited geometry summary.
+                subset = {k: value.get(k) for k in embedded} if key == "parsed_hash" and key in plan else value
+                if compute_payload_hash(subset) != compute_payload_hash(embedded):
+                    raise ExportBlockedError(f"Altered {field}")
     target = output_path(out_docx_path, ".docx")
     template = Path(template_path or _TEMPLATE)
     if target == template.resolve():
@@ -165,29 +189,22 @@ def export_gated_docx(plan, audit_report, out_docx_path, *, parsed=None, nesting
     part = geometry if parsed is None else parsed
     audited_layout = plan.get("nesting_layout") or {}
     layout = audited_layout if nesting is None else nesting
-    if not part or (parsed is not None and compute_payload_hash(part) !=
-                    plan.get("parsed_hash", compute_payload_hash(geometry))):
-        raise ExportBlockedError("Geometry differs from audited plan")
-    if any(part.get(k) != geometry[k] for k in ("bbox_w_mm", "bbox_h_mm", "bbox_z_mm", "thickness_mm")
-           if k in geometry):
-        raise ExportBlockedError("Geometry measurements differ from audited plan")
+    projection = plan.get("hlr_projection") if hlr is None else hlr
+    if projection is not None and not projection_matches(projection, part):
+        raise ExportBlockedError("Projection differs from audited geometry")
     grade = resolve_material(plan["material"])["material"]
     if part.get("material", grade) != grade or part.get("material_status") == "unknown":
         raise ExportBlockedError("Inconsistent material")
-    if nesting is not None and (not layout or compute_payload_hash(layout) !=
-                                plan.get("nesting_hash", compute_payload_hash(audited_layout))):
-        raise ExportBlockedError("Layout differs from audited plan")
     if layout and not validate_sheet_layout(layout)["valid"]:
         raise ExportBlockedError("Invalid layout")
     raw = template.read_bytes()
     if sha256(raw).hexdigest() != _TEMPLATE_SHA:
         raise ExportBlockedError("Unregistered specification template")
     doc = Document(BytesIO(raw))
-    _populate(doc, plan, gate, part, layout)
+    _populate(doc, plan, gate, part, layout, projection)
     doc.core_properties.identifier = gate["actual_payload_hash"]
     payload = _package(doc)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(payload)
+    atomic_write(target, payload)
     return {
         **make_meta(tool_name="export_gated_docx", source="registered_a4_template", unit="bytes",
                     is_estimated=bool(part.get("is_estimated") or layout.get("is_estimated"))),

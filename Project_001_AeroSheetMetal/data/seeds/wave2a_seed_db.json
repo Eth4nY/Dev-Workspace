@@ -1,9 +1,10 @@
 {
   "schema_version": "1.0.0",
-  "revision_id": "wave2a-synthetic-01",
+  "revision_id": "wave2b-synthetic-01",
   "source": "synthetic_offline_fixture",
   "parts": [
-    {"id": "P01", "name": "合成支架", "material": "TC4", "thickness_mm": 1.5}
+    {"id": "P01", "name": "合成支架", "material": "TC4", "thickness_mm": 1.5},
+    {"id": "SYN-CYL-01", "name": "合成带翻边筒体", "material": "GH4169", "thickness_mm": 2}
   ],
   "materials": [
     {"grade": "TC4", "family": "titanium", "density_g_cm3": 4.43},
@@ -12,17 +13,37 @@
     {"grade": "2A12", "family": "aluminum", "density_g_cm3": 2.78}
   ],
   "historical_processes": [
-    {"id": "H01", "part_id": "P01", "operations": ["下料", "涂防氧化涂料", "热成形", "终检"]}
+    {"id": "H01", "part_id": "P01", "operations": ["下料", "涂防氧化涂料", "热成形", "终检"]},
+    {"id": "H02", "part_id": "SYN-CYL-01", "operations": ["激光下料", "钳工去毛刺", "化学除油清洗", "卷圆与纵缝 TIG 焊", "真空固溶退火校圆", "荧光渗透探伤", "终检入库"]}
   ],
   "equipment_tooling": [
     {"id": "G01", "type": "caliper", "spec": "游标卡尺 0–300 mm", "max_range_mm": 300},
     {"id": "G02", "type": "caliper", "spec": "长卡尺 0–1000 mm", "max_range_mm": 1000},
-    {"id": "G03", "type": "micrometer", "spec": "千分尺 0–25 mm", "max_range_mm": 25}
+    {"id": "G03", "type": "micrometer", "spec": "千分尺 0–25 mm", "max_range_mm": 25},
+    {"id": "G04", "type": "bore_gauge", "spec": "内径量表 100–200 mm", "max_range_mm": 200},
+    {"id": "E01", "type": "cut", "spec": "激光切割机", "max_range_mm": 2000},
+    {"id": "E02", "type": "bench", "spec": "钳工台", "max_range_mm": 1200},
+    {"id": "E03", "type": "wash", "spec": "化学清洗槽", "max_range_mm": 1000},
+    {"id": "E04", "type": "roll", "spec": "三辊卷板机", "max_range_mm": 1000},
+    {"id": "E05", "type": "weld", "spec": "TIG 自动纵缝焊机", "max_range_mm": 1000},
+    {"id": "E06", "type": "heat", "spec": "真空固溶热处理炉", "max_range_mm": 800},
+    {"id": "E07", "type": "inspect", "spec": "荧光渗透探伤线", "max_range_mm": 1000},
+    {"id": "E08", "type": "coat", "spec": "涂覆台", "max_range_mm": 800},
+    {"id": "E09", "type": "form", "spec": "热成形机", "max_range_mm": 800}
   ],
   "quality_defects": [
-    {"id": "Q01", "name": "孔口毛刺", "inspection": "目视检查孔缘"}
+    {"id": "Q01", "name": "孔口毛刺", "inspection": "目视检查孔缘"},
+    {"id": "Q02", "name": "焊缝气孔或未焊透", "inspection": "复核焊缝检测记录，内部缺陷另检"},
+    {"id": "Q03", "name": "圆度超差", "inspection": "多截面复测内径"},
+    {"id": "Q04", "name": "热处理氧化变色", "inspection": "复核表面状态及炉次记录"},
+    {"id": "Q05", "name": "表面残油", "inspection": "复核清洗记录"},
+    {"id": "Q06", "name": "锐边划伤", "inspection": "检查防护和边缘状态"}
   ],
   "standards_tests": [
-    {"id": "SYN-01", "name": "合成件包络复核示例", "test": "核对卡尺量程与最大跨度"}
+    {"id": "SYN-01", "name": "合成件包络复核示例", "test": "核对卡尺量程与最大跨度"},
+    {"id": "SYN-02", "name": "合成焊接检验", "test": "核验纵缝记录"},
+    {"id": "SYN-03", "name": "合成热处理检验", "test": "核对炉次及成形记录"},
+    {"id": "SYN-04", "name": "合成渗透试验", "test": "记录表面开口缺陷指示"},
+    {"id": "SYN-05", "name": "合成表面检查", "test": "核对表面清洁度"}
   ]
 }

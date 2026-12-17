@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from aerosheet.audit import audit_process_plan, authorize_spec_export
+from aerosheet.contracts import tool_json
 from aerosheet.materials import resolve_material
 from aerosheet.mcp_tools import call_tool, list_tools
 from aerosheet.nesting import validate_sheet_layout
@@ -41,7 +42,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub.add_parser("list-tools", help="List available MCP tool schemas")
 
     commands = ("validate_knowledge_db", "parse_dxf_2d", "optimize_sheet_nesting", "export_gated_docx")
-    for tool in commands:
+    wave2b = ("parse_step_3d", "project_hlr_section", "plan_process_from_kg")
+    for tool in commands + wave2b:
         command = sub.add_parser(tool.replace("_", "-"))
         command.add_argument("--input", required=True, help="JSON file containing tool arguments")
         command.set_defaults(tool=tool)
@@ -58,5 +60,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "list-tools":
         _emit_json(list_tools())
     else:
-        _emit_json(call_tool(args.tool, _read_json(args.input)))
+        value = call_tool(args.tool, _read_json(args.input))
+        if args.tool in wave2b:
+            print(tool_json(value))
+        else:
+            _emit_json(value)
     return 0

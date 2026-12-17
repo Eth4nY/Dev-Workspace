@@ -15,6 +15,7 @@ from aerosheet.contracts import (
     compute_payload_hash,
     make_meta,
 )
+from aerosheet.hlr_projection import projection_matches
 from aerosheet.materials import resolve_material
 from aerosheet.nesting import validate_sheet_layout
 
@@ -90,10 +91,15 @@ def audit_process_plan(plan: dict[str, Any]) -> dict[str, Any]:
             or geom.get("material_status") == "unknown" or geom.get("unit", unit) != "mm"):
         findings.append(dict(level=1, severity="unknown", code="GEOMETRY_METADATA_MISMATCH",
                              message="Check geometry material and units."))
+    projection = plan.get("hlr_projection")
+    if projection is not None and not projection_matches(projection, geom):
+        findings.append(dict(level=1, severity="unknown", code="HLR_SOURCE_MISMATCH",
+                             message="Check section vectors, dimensions and STEP digest."))
     # Level 2: Metrology / Caliper availability & span range check (P0-1 & P0-2)
     span_candidates = [
         float(geom[k])
-        for k in ("bbox_w_mm", "bbox_h_mm", "bbox_z_mm")
+        for k in ("bbox_w_mm", "bbox_h_mm", "bbox_z_mm", "outer_diameter_mm",
+                  "barrel_outer_diameter_mm", "flange_outer_diameter_mm", "inner_diameter_mm", "height_mm")
         if k in geom and geom[k] is not None
     ]
     max_span_mm = max(span_candidates) if span_candidates else 0.0

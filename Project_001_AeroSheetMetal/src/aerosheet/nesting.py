@@ -275,6 +275,12 @@ def optimize_sheet_nesting(part_polygon, *, holes=None, sheet_w_mm=1000.0, sheet
             or type(target_quantity) is not int or target_quantity < 0
             or type(allow_rotation) is not bool or not validate_sheet_layout(sheet)["valid"]):
         raise ValueError("Invalid sheet dimensions, gap or order parameters")
+    if isinstance(part_polygon, dict):
+        if not {"outer", "holes", "unfolded_length_mm", "unfolded_width_mm"} <= part_polygon.keys():
+            raise ValueError("Expected a developed blank")
+        if holes is not None and holes != part_polygon["holes"]:
+            raise ValueError("Conflicting developed blank holes")
+        part_polygon, holes = part_polygon["outer"], part_polygon["holes"]
     part, area = _part_geometry(part_polygon, holes)
     shapes = {a: _orient(part, a) for a in (0, 90, 180)}
     _, _, w, h = shapes[0].bounds

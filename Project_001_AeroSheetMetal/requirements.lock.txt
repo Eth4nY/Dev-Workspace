@@ -1,8 +1,12 @@
-# Wave 2A hash-locked Python 3.13.12 dependency baseline (C3 + Wave 2A)
+# Wave 2B hash-locked Python 3.13.12 dependency baseline (C3 + Wave 2A + Wave 2B OCCT/NetworkX)
 # Generated from offline_mirrors/wheels/ (macOS arm64); add win_amd64/manylinux hashes when mirroring cross-platform.
 
 attrs==26.1.0 \
     --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309
+cadquery-ocp==7.8.1.1.post1 \
+    --hash=sha256:08fdc32b79e6f974cf692584be865985161e4fd8cbf854ed64c8c1530458fce3
+cadquery_vtk==9.3.1 \
+    --hash=sha256:1b8692e99d0de5a2b449213f5cb71d930e45f59b00613e703075ba508b4eb7d8
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
 charset-normalizer==3.5.3 \
@@ -21,6 +25,8 @@ jsonschema-specifications==2025.9.1 \
     --hash=sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe
 lxml==6.2.1 \
     --hash=sha256:759d057e3e59f5aace82069c7855016f5a0cb86e2fef517db1e64492efcd4bed
+networkx==3.7 \
+    --hash=sha256:e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0
 numpy==2.5.5 \
     --hash=sha256:e0cf407a83118faf0463ade48a4533982f1737c7c58aac29e08855f7d9ad2977
 packaging==26.4 \
