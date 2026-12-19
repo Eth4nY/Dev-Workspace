@@ -241,10 +241,13 @@ def make_meta(
     }
 
 
+def canonical_bytes(payload):
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
 def compute_payload_hash(payload: dict[str, Any]) -> str:
     """Return canonical deterministic SHA-256 hex digest of a JSON-serializable dict."""
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return hashlib.sha256(canonical_bytes(payload)).hexdigest()
 
 
 def validate_contract(data: dict[str, Any], schema_name: str) -> None:
@@ -311,6 +314,18 @@ def _array(items, minimum=0, **limits):
     return {"type": "array", "items": items, "minItems": minimum, **limits}
 
 
+_SHEET = SCHEMAS["sheet_nesting"]
+_COMPACT_FIELDS = dict(
+    response_mode={"const": "compact"}, geometry_ref={"type": "string", "pattern": "^nesting:[a-f0-9]{64}$"},
+    layout_sha256=_HASH, placement_summaries=_array(_object(
+        id=_TEXT, x_mm=_NUMBER, y_mm=_NUMBER, angle_deg={"enum": [0, 90, 180]},
+        outer_vertex_count=_COUNT, hole_count=_COUNT, bbox_mm=_array(_NUMBER, 4, maxItems=4)), 1))
+_SHEET["properties"].update(_COMPACT_FIELDS)
+_SHEET["oneOf"] = [
+    {"required": list(_COMPACT_FIELDS), "properties": {"placements": {"maxItems": 0}}},
+    {"properties": {**dict.fromkeys(_COMPACT_FIELDS, False), "placements": {"minItems": 1}}},
+]
+
 _DIRECTION = _array(_NUMBER, 3, maxItems=3)
 _POSITIVE = {"type": "number", "exclusiveMinimum": 0}
 _LINES = _array(_array(_RING["items"], 2), 1)
@@ -355,6 +370,73 @@ PROCESS_KG_SCHEMA = _result_schema(
     route_path_ids=_array(_TEXT), activated_node_ids=_array(_TEXT),
     activated_edges=_array(_object(source=_TEXT, target=_TEXT, type=_TEXT)))
 SCHEMAS.update(step_3d=STEP_3D_SCHEMA, hlr_section=HLR_SECTION_SCHEMA, process_kg=PROCESS_KG_SCHEMA)
+
+
+_BOOL = {"type": "boolean"}
+_BASIS = {"enum": ["fallback_default", "synthetic_reference", "certified_standard"]}
+_FACTOR = {"type": "number", "minimum": 0, "maximum": 1}
+_NONNEGATIVE = {"type": "number", "minimum": 0}
+_BEND = _object(bend_angle_deg={**_POSITIVE, "maximum": 180}, inner_radius_mm=_NONNEGATIVE,
+                k_factor=_FACTOR)
+_BEND["required"].remove("k_factor")
+_MODE = {"enum": ["bracket_bend", "cylinder_ring", "flanged_cylinder"]}
+ALLOWANCE_INPUTS = dict(
+    mode=_MODE, geometry={"type": "object"}, material=_TEXT,
+    flat_segments_mm=_array(_POSITIVE, 2), bends=_array(_BEND, 1),
+    k_factor=_FACTOR, flange_k_factor=_FACTOR, flange_bend_radius_mm=_NONNEGATIVE,
+    weld_allowance_mm=_NONNEGATIVE, forming_allowance_mm=_NONNEGATIVE,
+    parameter_basis=_object(basis_type=_BASIS, standard_ref=_TEXT),
+    **dict.fromkeys(("width_mm", "thickness_mm", "inner_diameter_mm", "barrel_outer_diameter_mm",
+                     "height_mm", "flange_outer_diameter_mm"), _POSITIVE))
+_CYLINDER_DIMS = ["inner_diameter_mm", "barrel_outer_diameter_mm", "height_mm", "thickness_mm"]
+ALLOWANCE_PROFILES = [
+    {"required": ["geometry"], "properties": {"mode": {"enum": ["cylinder_ring", "flanged_cylinder"]}}},
+    {"required": ["flat_segments_mm", "bends", "thickness_mm"],
+     "properties": {"mode": {"const": "bracket_bend"}}},
+    {"required": _CYLINDER_DIMS, "properties": {"mode": {"const": "cylinder_ring"},
+                                               "flange_outer_diameter_mm": False}},
+    {"required": [*_CYLINDER_DIMS, "flange_outer_diameter_mm"],
+     "properties": {"mode": {"const": "flanged_cylinder"}}},
+]
+_SUMMARY = {"type": "object", "required": ["forming_allowance_mm"], "additionalProperties": _NONNEGATIVE}
+ALLOWANCE_BLANK = _object(mean_diameter_mm={"anyOf": [_POSITIVE, {"type": "null"}]},
+                          unfolded_length_mm=_POSITIVE, unfolded_width_mm=_POSITIVE,
+                          outer=_array(_RING["items"], 4, maxItems=4), holes=_array(_RING),
+                          is_estimated=_BOOL, allowance_summary=_SUMMARY)
+SCHEMAS["blank_allowance"] = _result_schema(
+    mode=_MODE, material=_TEXT, material_status=_MATERIAL_STATUS, status=_MATERIAL_STATUS,
+    error_code=_MATERIAL_ERROR, unfolded_length_mm=_POSITIVE,
+    unfolded_width_mm={"anyOf": [_POSITIVE, {"type": "null"}]}, formula=_TEXT,
+    allowance_summary=_SUMMARY, bend_details=_array(_object(**_BEND["properties"], bend_allowance_mm=_NONNEGATIVE)),
+    parameter_provenance={"type": "object", "additionalProperties": _object(
+        value=_NUMBER, basis_type=_BASIS, standard_ref=_TEXT, source=_TEXT, is_estimated=_BOOL)},
+    developed_blank={"anyOf": [ALLOWANCE_BLANK, {"type": "null"}]})
+
+
+def _mapping(values):
+    return {"type": "object", "additionalProperties": values}
+
+
+_KNOWLEDGE = dict(db_revision_id=_TEXT, db_source=_TEXT, knowledge_hash=_HASH,
+                  status={"enum": ["pass", "unknown"]}, known=_BOOL)
+_CITATION = _object(collection=_TEXT, record_key=_TEXT, record_id=_TEXT,
+                    db_revision_id=_TEXT, db_source=_TEXT)
+_COVERAGE = _mapping(_object(part_count=_COUNT, part_ids=_array(_TEXT),
+                             process_count=_COUNT, process_ids=_array(_TEXT),
+                             average_operation_count={"type": ["number", "null"]}))
+_REFS = _object(count=_COUNT, record_ids=_array(_TEXT))
+SCHEMAS.update(
+    knowledge_query=_result_schema(
+        **_KNOWLEDGE, error_code={"enum": [None, "UNKNOWN_KNOWLEDGE_QUERY"]},
+        match_count=_COUNT, citations=_array(_CITATION),
+        matches=_array(_object(citation=_CITATION, record={"type": "object"}))),
+    knowledge_stats=_result_schema(
+        **_KNOWLEDGE, matched_total=_COUNT, counts=_mapping(_COUNT),
+        process_graph=_object(node_count=_COUNT, edge_count=_COUNT,
+                              node_types=_mapping(_COUNT), edge_types=_mapping(_COUNT)),
+        by_family=_COVERAGE, by_grade=_COVERAGE,
+        by_equipment_type=_mapping(_object(**_REFS["properties"], min_range_mm=_POSITIVE, max_range_mm=_POSITIVE)),
+        quality_defects=_REFS, standards_tests=_REFS))
 
 
 def tool_json(value):

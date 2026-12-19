@@ -10,7 +10,9 @@
 
 ## 当前状态
 
-- **W3-0A** 交付项目模板、双模式签发门禁和 P4 追加式会话回放。默认 11 个 L1 工具，挂载后增加 6 个平台工具，合计 17 个。按[Wave 2 终审意见](docs/WAVE2_终审意见.md)，D1 真实宿主与冻结模型联调待执行，D5 须在 W3-1 退出前闭环。见 [Wave 3 计划与退出门槛](docs/WAVE3_PLAN.md)。
+- **W3-1A** 新增折弯与筒体展开、排料摘要与 A3 问答统计。默认 14 个 L1 工具，挂载后共 20 个工具和 3 份 Skill。D5 的 Windows 回归与桌面 Word 分页核验仍待完成。
+- **W3-0B** 已完成 [D1 真实宿主联调](docs/D1_DSH_VERIFICATION.md)。
+- **W3-0A** 交付项目模板、双模式签发门禁和 P4 追加式会话回放。默认 11 个 L1 工具，挂载后增加 6 个平台工具，合计 17 个。按[Wave 2 终审意见](docs/WAVE2_终审意见.md)，D5 须在 W3-1 退出前闭环。见 [Wave 3 计划与退出门槛](docs/WAVE3_PLAN.md)。
 - **WAVE2C** 提供冻结模型路由、工具与 Skill 注册表、DSH 离线接入包导出和独立校验。见下方离线挂载步骤。
 - **WAVE2B** 已打通合成 GH4169 筒体的 STEP 算量、OCCT 半剖、展开排料、NetworkX 七道工序、审计与 Word 签发。累计 11 个工具支持 SDK、CLI 与 MCP stdio。展开仅按筒身中径和总高估算，未计翻边余量。见 [接口、实测与离线复验](docs/WAVE2B.md)。
 - **WAVE2A** 已实现六库结构校验、样件登记、2D DXF 支架算量、排料复验及受控 Word 导出。当时的八个工具可通过 SDK、CLI、MCP stdio 离线调用。见 [使用说明与复验记录](docs/WAVE2A.md)。
@@ -24,7 +26,7 @@
 ## 快速验证方法
 
 ```bash
-# 在 Workspace 根目录运行 C2、C3、WAVE2A–2C 和 W3-0A 离线回归
+# 在 Workspace 根目录运行 C2、C3、WAVE2A–2C 和 W3-0 至 W3-1A 离线回归
 mkdir -p Project_001_AeroSheetMetal/tmp
 export TMPDIR="$PWD/Project_001_AeroSheetMetal/tmp" XDG_CACHE_HOME="$PWD/Project_001_AeroSheetMetal/tmp/cache"
 Project_001_AeroSheetMetal/.venv/bin/python -m pytest -c Project_001_AeroSheetMetal/pyproject.toml Project_001_AeroSheetMetal/tests -v
@@ -32,6 +34,29 @@ Project_001_AeroSheetMetal/.venv/bin/python -m pytest -c Project_001_AeroSheetMe
 # 启动真实 MCP stdio 服务端（与 SDK/CLI 共用同一底层 Python 函数）
 PYTHONPATH=Project_001_AeroSheetMetal/src Project_001_AeroSheetMetal/.venv/bin/python -m aerosheet.mcp_server
 ```
+
+## W3-1A 离线调用
+
+以下示例在项目虚拟环境中使用，设置 `PYTHONPATH=src`。CLI 将工具名中的下划线改为短横线，以 `--input` 传入 JSON 参数文件。MCP 直接使用 SDK 函数名。
+
+```python
+from aerosheet import (compute_blank_allowance, optimize_sheet_nesting,
+                       query_process_knowledge, summarize_knowledge_stats)
+
+result = compute_blank_allowance(mode="flanged_cylinder", material="GH4169",
+                                 inner_diameter_mm=156, barrel_outer_diameter_mm=160,
+                                 height_mm=140, thickness_mm=2, flange_outer_diameter_mm=176,
+                                 weld_allowance_mm=2, forming_allowance_mm=3)
+layout = optimize_sheet_nesting(result["developed_blank"], response_mode="compact")
+hits = query_process_knowledge(collection="quality_defects", query="焊缝")
+stats = summarize_knowledge_stats(family="nickel_superalloy")
+```
+
+- 支架采用 `mode="bracket_bend"`，直边按切点间长度输入，段数比折弯数多一。未给宽度时只计算长度。折弯 K 缺省取 0.42，标为估算。
+- 筒体可传 `geometry=parse_step_3d(...)`，保留原始 STEP 解析行为。无翻边用 `cylinder_ring`。单端外翻边按总高 H 计，轴向直段为 H − t − Rf，径向直段为 (翻边外径 − 筒身外径)/2 − Rf。任一直段为负即拒绝。筒身 K、过渡半径和翻边 K 默认分别为 0.5、2t、0.42。焊缝与成形余量均默认 0 mm。将新 `developed_blank` 写回几何再生成计划、审计及导出。
+- 任何默认工艺值或缺少可靠依据时均标估算。测试采用解析算例，绝对数值容差 1e-9 mm 仅用于软件回归。调用方提供的 `certified_standard` 与 `standard_ref` 是来源声明，工具不核验标准真实性。
+- 默认 `full` 内联完整布局。`compact` 将规范 JSON 原子写入 `AEROSHEET_NESTING_CACHE_DIR` 或项目的 `tmp/nesting_cache/`。验证、审计、绘图和导出需访问同一缓存。跨设备传递时须连同对应 SHA-256 文件一起交接。缓存丢失或内容不符时拒绝使用，需重新排料并复审。
+- 六库与图谱支持多关键词同时命中。结构化过滤按材料、零件和历史路线关联资源。设备类型筛选保留使用该类型的路线，仅汇总该类型的设备。量程最小值和最大值取自组内各条记录的 `max_range_mm`。没有历史工艺时均值为空。未知查询返回 `unknown`，引用保留原始记录及库修订号。详见 [A3 Skill](skills/skill_a3_knowledge_qa_analytics/SKILL.md)。
 
 ## Wave 2C 离线挂载
 
@@ -54,7 +79,7 @@ SDK 可直接从 `aerosheet_platform` 导入下列函数。CLI 子命令将函�
 | `record_session_event` | 按 `session_id` 在 `log_dir` 追加脱敏 JSONL。事件类型为 `tool_call`、`audit`、`export_gate`、`export_docx` 或 `session_note`。 |
 | `replay_session` | 校验序号、前驱摘要和事件摘要，返回有效前缀、最近修订、审计和授权结果。完整文件摘要为 `replay_digest`。 |
 | `manage_offline_models` | 校验完整目录，再按单卡显存上限、视觉需求和核验标记筛选。优先最高可用档，同档按路由键、模型 ID 升序。显式路由必须满足筛选，无候选时报错。 |
-| `get_tool_skill_registry` | 默认返回 17 个描述符、两个试点件 Skill 和非阻塞仿真状态契约。设 `include_platform_tools=false` 仅列 L1。查询不改变进程内注册表。 |
+| `get_tool_skill_registry` | 默认返回 20 个描述符、两份试点件 Skill、A3 问答统计 Skill 和非阻塞仿真状态契约。设 `include_platform_tools=false` 仅列 L1。查询不改变进程内注册表。 |
 | `export_dsh_offline_bundle` | 默认导出 16GB、eager 配置。自检通过后返回锁引用、stdio、模型、Skill、结构化补丁和对应 YAML。 |
 | `validate_dsh_offline_config` | 传入 `{"bundle": 导出对象}`。逐项核对锁、治理、端点和插件副本，仅接受本版生成的规范 YAML，返回 valid、checks 和 errors。 |
 
@@ -62,7 +87,7 @@ SDK 可直接从 `aerosheet_platform` 导入下列函数。CLI 子命令将函�
 - 每条 `openai-completions` 路由的 `apiKeyEnv` 只保存环境变量名。同一路由共用模型声明的 `api_key_env`，名称冲突时拒绝导出，全部省略时使用 `AEROSHEET_LOCAL_LLM_API_KEY`。启动 DSH 前由宿主设置对应变量，免鉴权的本地服务也需提供非空占位值。
 - 锁版 `headless` 补丁在顶层按 ID 覆写 `llm-pi-ai`、`agent-default-model` 和 `skill-filesystem`。`insert` 仅新增 MCP 客户端，默认 ID 为 `mcp-aerosheet`。旧版全量插入的补丁需重新导出。
 - 接入包的 `governance_guard` 限定模型只做编排和解释。禁止改写确定性数值和审计结论。两条 Skill 都要求四级审计通过并获 L1 同版授权才能签发。仿真仅登记六态契约。
-- 校验原始包的签发策略和配置后，在部署副本中替换 `${AEROSHEET_PYTHON_BIN}` 和 `${WORKSPACE_ROOT}`，包括 Skill 目录。MCP 的 `expandTemplates=false`，宿主不会自动替换这两个部署变量。使用独立离线 Profile，如已有同 ID 节点应合并配置，避免重复插入。仅从 `skills/` 加载本项目的两个 Skill。
+- 校验原始包的签发策略和配置后，在部署副本中替换 `${AEROSHEET_PYTHON_BIN}` 和 `${WORKSPACE_ROOT}`，包括 Skill 目录。MCP 的 `expandTemplates=false`，宿主不会自动替换这两个部署变量。使用独立离线 Profile，如已有同 ID 节点应合并配置，避免重复插入。仅从 `skills/` 加载本项目的三个 Skill。
 - `dsh_tool_name` 保存完整命名空间，`dsh_public_name` 按锁定客户端对超过 64 字符的名称截断并加哈希。MCP 的 `tools/call` 始终使用原始工具名。
 - [回归测试](tests/test_wave2c_platform.py) 实测 Python stdio 进程、三端 JSON 字节和离线包校验。镜像在场时还会复算 SHA-256 并读取 TypeScript 字段声明。测试未启动 Node/Cordis 或实际推理服务。
 

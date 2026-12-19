@@ -63,7 +63,7 @@ def has_synthetic_source(value):
     if isinstance(value, dict):
         for key, item in value.items():
             if key in ("source", "knowledge_source", "auxiliaries", "aux_materials",
-                       "standards", "standards_cited", "standards_tests", "std_ref"):
+                       "standards", "standards_cited", "standards_tests", "std_ref", "standard_ref", "basis_type", "db_source"):
                 if synthetic_label(item):
                     return True
             elif has_synthetic_source(item):

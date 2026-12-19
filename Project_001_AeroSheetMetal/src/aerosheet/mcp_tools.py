@@ -7,13 +7,15 @@ from copy import deepcopy
 from jsonschema import Draft202012Validator
 
 from aerosheet.audit import audit_process_plan, authorize_spec_export
-from aerosheet.contracts import SCHEMAS
+from aerosheet.blank_allowance import compute_blank_allowance
+from aerosheet.contracts import ALLOWANCE_BLANK, ALLOWANCE_INPUTS, ALLOWANCE_PROFILES, SCHEMAS
 from aerosheet.docx_exporter import export_gated_docx
 from aerosheet.dxf_parser import parse_dxf_2d
 from aerosheet.step_parser import parse_step_3d
 from aerosheet.hlr_projection import project_hlr_section
 from aerosheet.process_kg import plan_process_from_kg
 from aerosheet.knowledge_db import validate_knowledge_db
+from aerosheet.knowledge_query import query_process_knowledge, summarize_knowledge_stats
 from aerosheet.materials import resolve_material
 from aerosheet.nesting import optimize_sheet_nesting, validate_sheet_layout
 
@@ -37,6 +39,8 @@ def _tool(function, output, description, required, **optional):
 
 
 _TOOLS = dict([
+    _tool(compute_blank_allowance, "blank_allowance", "Develop tangent bends or a cylindrical STEP profile.",
+          {}, **ALLOWANCE_INPUTS),
     _tool(resolve_material, "material_resolution", "Resolve alloy grade without fallback.",
           dict(grade=_NULLABLE_STRING)),
     _tool(validate_sheet_layout, "nesting_validation", "Validate bounds, overlaps and kerf.",
@@ -45,6 +49,13 @@ _TOOLS = dict([
           dict(plan="object")),
     _tool(authorize_spec_export, "export_gate", "Check audit result, revision and hash.",
           dict(plan="object", audit_report="object")),
+    _tool(query_process_knowledge, "knowledge_query", "Find cited records in offline collections or the graph.",
+          {}, query=_NULLABLE_STRING, collection={"type": "string", "default": "all"},
+          material=_NULLABLE_STRING, part_id=_NULLABLE_STRING, equipment_type=_NULLABLE_STRING,
+          db_bundle=["object", "null"]),
+    _tool(summarize_knowledge_stats, "knowledge_stats", "Aggregate offline records and process graph coverage.",
+          {}, material=_NULLABLE_STRING, family=_NULLABLE_STRING, equipment_type=_NULLABLE_STRING,
+          db_bundle=["object", "null"]),
     _tool(validate_knowledge_db, "knowledge_validation", "Validate six offline record collections.",
           dict(db_bundle="object")),
     _tool(parse_dxf_2d, "dxf_2d", "Measure a flat DXF in mm, optionally checking provenance.",
@@ -62,15 +73,16 @@ _TOOLS = dict([
           db_bundle=["object", "null"], run_mode={"enum": ["synthetic", "production"]}),
     _tool(optimize_sheet_nesting, "sheet_nesting", "Optimize and validate a repeatable sheet pattern.",
           dict(part_polygon={"anyOf": [{"type": "array"},
-                                       SCHEMAS["step_3d"]["properties"]["developed_blank"]]}),
+                                       SCHEMAS["step_3d"]["properties"]["developed_blank"], ALLOWANCE_BLANK]}),
           holes=["array", "null"], sheet_w_mm="number",
           sheet_h_mm="number", margin_mm="number", kerf_mm="number", allow_rotation="boolean",
-          target_quantity="integer"),
+          target_quantity="integer", response_mode={"enum": ["full", "compact"], "default": "full"}),
     _tool(export_gated_docx, "docx_receipt", "Fill a registered Word template after authorization.",
           dict(plan="object", audit_report="object", out_docx_path="string"),
           parsed=["object", "null"], nesting=["object", "null"], hlr=["object", "null"],
           template_path=_NULLABLE_STRING, work_dir=_NULLABLE_STRING),
 ])
+_TOOLS[compute_blank_allowance]["inputSchema"]["anyOf"] = ALLOWANCE_PROFILES
 _BY_NAME = {fn.__name__: fn for fn in _TOOLS}
 
 

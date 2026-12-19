@@ -50,7 +50,10 @@ def handle_jsonrpc_message(msg: dict) -> dict | None:
             "protocolVersion": version if version in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1],
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": {"name": "aerosheet-l1-mcp", "version": TOOL_VERSION},
-            "instructions": "Audit the plan before export. Check authorization for the same revision.",
+            "instructions": (
+                "Preserve estimates and knowledge citations. Keep compact layout references intact. "
+                "Audit the plan before export. Check authorization for the same revision."
+            ),
         }
     elif method == "ping":
         result = {}

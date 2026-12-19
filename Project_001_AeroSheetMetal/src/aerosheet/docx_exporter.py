@@ -15,7 +15,7 @@ from aerosheet.audit import (ExportBlockedError, authorize_spec_export, has_esti
 from aerosheet.contracts import compute_payload_hash, make_meta
 from aerosheet.hlr_projection import projection_matches, render_hlr_section_png
 from aerosheet.materials import resolve_material
-from aerosheet.nesting import render_layout_png, render_part_sketch_png, validate_sheet_layout
+from aerosheet.nesting import restore_layout, render_layout_png, render_part_sketch_png, validate_sheet_layout
 from aerosheet.sample_registry import atomic_write, input_path, output_path, read_only_assets
 
 _TEMPLATE_SHA = "edf4620821aa3aa22abeabe473ed35de7f2287d0a22cf79441b112635664db59"
@@ -151,8 +151,15 @@ def _populate(doc, plan, gate, part, layout, projection):
         mark = _EST if blank_estimate else ""
         dims = f"展开 {_display(length)} mm{mark} × {_display(width)} mm{mark}"
         note = "，未计翻边余量" if blank.get("is_estimated") else ""
-        fields.update(parse_mode="STEP / OCCT", thickness_source="同轴圆柱半径差",
-                      net_area_mm2=length * width, total_cut_perimeter_mm=2 * (length + width),
+        if "allowance_summary" in blank:
+            summary = blank["allowance_summary"]
+            items = (("bend_allowance_mm", "折弯展长"), ("flange_developed_mm", "翻边展长"),
+                     ("weld_allowance_mm", "焊缝"), ("forming_allowance_mm", "成形"))
+            note = "".join(f"，{label} {_display(summary[key])} mm{mark}"
+                           for key, label in items if key in summary)
+        if blank.get("mean_diameter_mm") is not None:
+            fields.update(parse_mode="STEP / OCCT", thickness_source="同轴圆柱半径差")
+        fields.update(net_area_mm2=length * width, total_cut_perimeter_mm=2 * (length + width),
                       rolling_note=f"{layout.get('strategy', '')} {dims}{note}")
     directory, materials, header, card = doc.tables[2:]
     _rows(directory, operations, "op")
@@ -247,6 +254,10 @@ def export_gated_docx(plan, audit_report, out_docx_path, *, parsed=None, nesting
     grade = resolve_material(plan["material"])["material"]
     if part.get("material", grade) != grade or part.get("material_status") == "unknown":
         raise ExportBlockedError("Inconsistent material")
+    try:
+        layout = restore_layout(layout)
+    except ValueError as exc:
+        raise ExportBlockedError("Invalid layout reference") from exc
     if layout and not validate_sheet_layout(layout)["valid"]:
         raise ExportBlockedError("Invalid layout")
     raw = template.read_bytes()

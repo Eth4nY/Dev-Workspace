@@ -19,6 +19,8 @@ LOADING = {"enum": ["eager", "on-demand"]}
 _CATEGORIES = {
     "record_session_event": "P4_session_replay", "replay_session": "P4_session_replay",
     "parse_dxf_2d": "T1_parsing", "parse_step_3d": "T1_parsing",
+    "compute_blank_allowance": "T2_measurement",
+    "query_process_knowledge": "T9_knowledge_kg", "summarize_knowledge_stats": "T9_knowledge_kg",
     "resolve_material": "T2_measurement",
     "optimize_sheet_nesting": "T4_nesting", "validate_sheet_layout": "T4_nesting",
     "project_hlr_section": "T5_hlr",
@@ -35,8 +37,12 @@ _SKILL = record(skill_id=TEXT, version=TEXT, target_component=TEXT, steps=array(
 _STATES = SIMULATION_JOB_SCHEMA["properties"]["status"]["enum"]
 _HOOK = record(non_blocking={"const": True}, states={"const": _STATES},
                schema={"const": SIMULATION_JOB_SCHEMA})
-REGISTRY_RESULT = result_schema("get_tool_skill_registry", server_name=SERVER, tools=array(_TOOL, 11),
-                                skills=array(_SKILL, 2), simulation_async_hook=_HOOK)
+REGISTRY_RESULT = result_schema("get_tool_skill_registry", server_name=SERVER, tools=array(_TOOL, 14),
+                                skills=array(_SKILL, 3), simulation_async_hook=_HOOK)
+REGISTRY_RESULT["properties"]["tools"].update({
+    "if": {"contains": {"properties": {"category": {"pattern": "^P[0-9]"}}}},
+    "then": {"minItems": 20},
+})
 
 
 def _skills(tools):
@@ -50,6 +56,13 @@ def _skills(tools):
                    steps=head + tail, mandatory_audit=True, requires_l1_gate_for_export=True,
                    input_contract=tools[head[0]]["inputSchema"],
                    output_contract=tools[tail[-1]]["outputSchema"])
+
+    steps = ["validate_knowledge_db", "query_process_knowledge", "summarize_knowledge_stats"]
+    yield dict(skill_id="skill_a3_knowledge_qa_analytics", version="1.0.0",
+               target_component="6大专业库与工艺知识图谱", steps=steps,
+               mandatory_audit=True, requires_l1_gate_for_export=True,
+               input_contract=tools[steps[0]]["inputSchema"],
+               output_contract=tools[steps[-1]]["outputSchema"])
 
 
 def _check_options(server_name, include_platform_tools):

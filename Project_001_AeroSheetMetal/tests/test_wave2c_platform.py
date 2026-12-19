@@ -44,7 +44,7 @@ def test_duplicate_tool_cannot_replace_builtin():
         return {}
     with pytest.raises(ValueError):
         mcp_tools.register_tool(resolve_material, {"type": "object"}, "duplicate", {"grade": "string"})
-    assert len(mcp_tools.list_tools()) == 11
+    assert len(mcp_tools.list_tools()) == 14
     assert mcp_tools.call_tool("resolve_material", {"grade": "TC4"})["known"]
 
 
@@ -122,8 +122,8 @@ def test_registry_and_simulation_without_mutating_l1():
     base = mcp_tools.list_tools()
     registry = get_tool_skill_registry(server_name="shop-1")
     tools = {t["name"]: t for t in registry["tools"]}
-    assert len(base) == len(get_tool_skill_registry(include_platform_tools=False)["tools"]) == 11
-    assert len(tools) == 17
+    assert len(base) == len(get_tool_skill_registry(include_platform_tools=False)["tools"]) == 14
+    assert len(tools) == 20
     assert set(tools) == {t["name"] for t in base} | TOOLS
     for name, descriptor in tools.items():
         assert descriptor["dsh_tool_name"] == f"mcp__shop-1__{name}"
@@ -131,11 +131,14 @@ def test_registry_and_simulation_without_mutating_l1():
         for key in ("inputSchema", "outputSchema"):
             Draft202012Validator.check_schema(descriptor[key])
     assert {s["skill_id"] for s in registry["skills"]} == {
-        "skill_bracket_2d_process_plan", "skill_cylinder_3d_process_plan"}
+        "skill_bracket_2d_process_plan", "skill_cylinder_3d_process_plan", "skill_a3_knowledge_qa_analytics"}
     for skill in registry["skills"]:
         assert skill["requires_l1_gate_for_export"] is True
         assert set(skill["steps"]) <= tools.keys()
-        assert skill["steps"][-3:] == ["audit_process_plan", "authorize_spec_export", "export_gated_docx"]
+        if skill["skill_id"] == "skill_a3_knowledge_qa_analytics":
+            assert skill["steps"] == ["validate_knowledge_db", "query_process_knowledge", "summarize_knowledge_stats"]
+        else:
+            assert skill["steps"][-3:] == ["audit_process_plan", "authorize_spec_export", "export_gated_docx"]
         assert skill["input_contract"] and skill["output_contract"]
     hook = registry["simulation_async_hook"]
     assert hook["non_blocking"] is True and hook["schema"] == SIMULATION_JOB_SCHEMA
@@ -272,7 +275,7 @@ def mounted(request, offline_env):
 def test_live_stdio_sdk_cli_bytes(mounted, rpc, offline_env, tmp_path):
     import aerosheet_platform as sdk
     descriptors = handshake(rpc)
-    assert len(descriptors) == (17 if mounted else 11)
+    assert len(descriptors) == (20 if mounted else 14)
     by_name = {d["name"]: d for d in descriptors}
     assert set(by_name) == mcp_tools.BUILTIN_NAMES | (TOOLS if mounted else set())
     for d in descriptors:
@@ -309,7 +312,7 @@ def test_explicit_provider_flags(offline_env):
     mcp = subprocess.check_output([sys.executable, "-m", "aerosheet.mcp_server", *options],
                                   env=offline_env, cwd=PROJECT_ROOT, timeout=10,
                                   input=(tool_json(request("tools/list")) + "\n").encode())
-    assert len(json.loads(cli)) == 17
+    assert len(json.loads(cli)) == 20
     assert json.loads(cli) == json.loads(mcp)["result"]["tools"]
 
 

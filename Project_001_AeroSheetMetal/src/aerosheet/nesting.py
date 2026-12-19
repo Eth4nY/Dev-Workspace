@@ -5,21 +5,78 @@ Replaces flawed `distance < kerf_mm - 0.15` predicate observed in baseline engin
 
 from __future__ import annotations
 
+from hashlib import sha256
+import json
 import math
+import os
+from pathlib import Path
+import re
 from typing import Any
 
 from shapely import STRtree
 from shapely.affinity import rotate, translate
 from shapely.geometry import Point, Polygon, box
 
-from aerosheet.contracts import AUDIT_STATUS_C2_MAP, AuditStatus, compute_payload_hash, make_meta
+from aerosheet.contracts import (AUDIT_STATUS_C2_MAP, AuditStatus, canonical_bytes,
+                                 compute_payload_hash, make_meta)
+from aerosheet.sample_registry import ROOT, atomic_write, output_path
 
 _AREA_EPS_MM2 = 1e-6
 _DIST_EPS_MM = 1e-6
 
 
+def _cache_file(digest):
+    root = Path(os.getenv("AEROSHEET_NESTING_CACHE_DIR") or ROOT / "tmp" / "nesting_cache")
+    target = output_path(root / (digest + ".json"), ".json")
+    if target.parent != root.resolve() or target.name != digest + ".json":
+        raise ValueError("Invalid geometry cache location")
+    return target
+
+
+def _compact(full, digest):
+    summaries = []
+    for item in full["placements"]:
+        x, y = zip(*item["polygon"])
+        summaries.append(dict(id=item["id"], x_mm=item["x_mm"], y_mm=item["y_mm"],
+                              angle_deg=item["angle_deg"], outer_vertex_count=len(x),
+                              hole_count=len(item["holes"]), bbox_mm=[min(x), min(y), max(x), max(y)]))
+    return dict(full, placements=[], placement_summaries=summaries, response_mode="compact",
+                geometry_ref="nesting:" + digest, layout_sha256=digest)
+
+
+def restore_layout(layout):
+    """Resolve only a digest, never a supplied path. Bind all summaries to the same payload."""
+    if not {"response_mode", "placement_summaries", "geometry_ref", "layout_sha256"} & layout.keys():
+        if "placed_count" in layout and layout["placed_count"] != len(layout.get("placements") or []):
+            raise ValueError("Placement count mismatch")
+        return layout
+    digest = layout.get("layout_sha256")
+    if (not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)
+            or layout.get("geometry_ref") != "nesting:" + digest):
+        raise ValueError("Invalid geometry reference")
+    try:
+        raw = _cache_file(digest).read_bytes()
+        if sha256(raw).hexdigest() != digest:
+            raise ValueError("Geometry digest mismatch")
+        full = json.loads(raw)
+        if (not full["placements"] or len(full["placements"]) != full["placed_count"]
+                or canonical_bytes(_compact(full, digest)) != canonical_bytes(layout)):
+            raise ValueError("Layout summary mismatch")
+        return full
+    except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
+        raise ValueError("Geometry cache missing or inconsistent") from exc
+
+
 def validate_sheet_layout(layout: dict[str, Any]) -> dict[str, Any]:
     """Independently verify sheet bounds, positive-area overlap, and exact kerf spacing."""
+    try:
+        layout = restore_layout(layout)
+    except ValueError:
+        return dict(**make_meta(tool_name="validate_sheet_layout"), valid=False, status="fail",
+                    c2_status="failed", kerf_mm=layout.get("kerf_mm", 0), margin_mm=layout.get("margin_mm", 0),
+                    checked_count=0, valid_placement_ids=[], rejected_placement_ids=[],
+                    violations=[dict(code="INVALID_GEOMETRY_REFERENCE", severity="error",
+                                     placement_ids=[], message="Geometry cache verification failed.")])
     sheet_w = float(layout.get("sheet_w_mm", 0.0))
     sheet_h = float(layout.get("sheet_h_mm", 0.0))
     margin_mm = float(layout.get("margin_mm", 0.0))
@@ -268,8 +325,11 @@ def _placement(i, shape, x, y, angle):
 
 
 def optimize_sheet_nesting(part_polygon, *, holes=None, sheet_w_mm=1000.0, sheet_h_mm=500.0,
-                           margin_mm=10.0, kerf_mm=4.0, allow_rotation=True, target_quantity=0):
+                           margin_mm=10.0, kerf_mm=4.0, allow_rotation=True, target_quantity=0,
+                           response_mode="full"):
     """Optimize one sheet, repeating its validated pattern for larger orders."""
+    if response_mode not in ("full", "compact"):
+        raise ValueError("Invalid response_mode")
     sheet = dict(sheet_w_mm=sheet_w_mm, sheet_h_mm=sheet_h_mm, margin_mm=margin_mm, kerf_mm=kerf_mm)
     if (not all(type(n) in (float, int) and math.isfinite(n) for n in sheet.values())
             or type(target_quantity) is not int or target_quantity < 0
@@ -311,13 +371,21 @@ def optimize_sheet_nesting(part_polygon, *, holes=None, sheet_w_mm=1000.0, sheet
                   sheet_count=math.ceil((target_quantity or count) / count),
                   bbox_utilization_pct=round(w * h * scale, 6),
                   net_utilization_pct=round(area * scale, 6), placements=best, validation=check)
-    return {**make_meta(tool_name="optimize_sheet_nesting", source="polygon", is_estimated=True),
+    full = {**make_meta(tool_name="optimize_sheet_nesting", source="polygon", is_estimated=True),
             "revision_id": compute_payload_hash(result), **result}
+    if response_mode == "full":
+        return full
+    raw = canonical_bytes(full)
+    digest = sha256(raw).hexdigest()
+    try:
+        atomic_write(_cache_file(digest), raw)
+    except OSError as exc:
+        raise ValueError("Cannot store layout geometry") from exc
+    return _compact(full, digest)
 
 
 def _render(path, shapes, bounds, title, *, sheet=False):
     from PIL import Image, ImageDraw, ImageFont
-    from aerosheet.sample_registry import output_path
 
     canvas = Image.new("RGB", (1800, 960), "white")
     draw = ImageDraw.Draw(canvas)
@@ -347,7 +415,7 @@ def _render(path, shapes, bounds, title, *, sheet=False):
 
 
 def render_layout_png(nesting_result, out_png_path):
-    result = nesting_result
+    result = restore_layout(nesting_result)
     w, h = result["sheet_w_mm"], result["sheet_h_mm"]
     shapes = ((Polygon(p["polygon"], p.get("holes")), p.get("angle_deg", 0))
               for p in result["placements"])

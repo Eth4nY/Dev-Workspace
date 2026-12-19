@@ -272,7 +272,7 @@ def test_replay_stdio_bytes(mounted, rpc, offline_env, tmp_path):
     import aerosheet_platform as platform
 
     tools = {t["name"]: t for t in handshake(rpc)}
-    assert len(tools) == (17 if mounted else 11)
+    assert len(tools) == (20 if mounted else 14)
     names = ("record_session_event", "replay_session")
     if not mounted:
         assert set(tools).isdisjoint(names)

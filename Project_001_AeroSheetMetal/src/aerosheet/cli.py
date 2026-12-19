@@ -70,7 +70,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         _emit_json(list_tools())
     else:
         value = call_tool(args.tool, _read_json(args.input))
-        if args.tool not in pretty:
+        if args.tool not in pretty or value.get("response_mode") == "compact":
             print(tool_json(value))
         else:
             _emit_json(value)
