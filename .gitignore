@@ -1,10 +1,35 @@
+# Environment secrets & local configs
+.env*
+!.env.example
+.local_llm_config.json
+*.local_llm_config.json
+
+# Python environments & caches
 .venv/
+venv/
 myenv/
-tmp/
 __pycache__/
-*.pt
-*.pth
-*.safetensors
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# OS & temporary artifacts
 .DS_Store
 Thumbs.db
-.env*
+tmp/
+
+# Offline mirrors, wheels & CAD drawings
+offline_mirrors/
+*.bundle
+*.whl
+*.dwg
+*.DWG
+
+# Large model weights & checkpoints
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
