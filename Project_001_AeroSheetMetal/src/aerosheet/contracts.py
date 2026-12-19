@@ -341,7 +341,9 @@ HLR_SECTION_SCHEMA = _result_schema(
                     {"type": "integer", "minimum": 1}))
 _OPERATION = _object(op_no=_TEXT, code=_TEXT, name=_TEXT, center=_TEXT, equip=_TEXT, tools=_TEXT,
                      aux=_TEXT, std_ref=_TEXT, prep=_array(_TEXT), steps=_array(_TEXT), risks=_array(_TEXT))
-_PLAN = _object(revision_id=_TEXT, part_no=_TEXT, part_name=_TEXT, part_type=_TEXT, material=_TEXT,
+_PLAN = _object(run_mode={"enum": ["synthetic", "production"]},
+                knowledge_source={"const": "synthetic_process_graph"},
+                revision_id=_TEXT, part_no=_TEXT, part_name=_TEXT, part_type=_TEXT, material=_TEXT,
                 material_status=_MATERIAL_STATUS, unit={"const": "mm"}, geometry={"type": "object"},
                 gauges=_array(_object(id=_TEXT, type=_TEXT, spec=_TEXT, max_range_mm=_POSITIVE, reason=_TEXT)),
                 auxiliaries=_array(_object(name=_TEXT, quota=_TEXT, calc_basis=_TEXT)),

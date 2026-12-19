@@ -7,7 +7,7 @@ from pathlib import Path
 
 from aerosheet.contracts import make_meta
 from aerosheet.materials import resolve_material
-from aerosheet.sample_registry import UnregisteredSampleError, verify_sample_registered
+from aerosheet.sample_registry import UnregisteredSampleError, input_path, verify_sample_registered
 
 
 def subshapes(shape, kind):
@@ -25,7 +25,7 @@ def read_ring(path, registry, strict):
     from OCP.STEPControl import STEPControl_Reader
     from OCP.TopAbs import TopAbs_SOLID
 
-    path = Path(path)
+    path = input_path(path)
     try:
         raw = path.read_bytes()
         digest = sha256(raw).hexdigest()

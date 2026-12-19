@@ -17,6 +17,7 @@ from .model_registry import (DEFAULT_MODEL, PROVIDER_CONFIG, PROVIDERS, local_ur
 SERVER = {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$"}
 LOADING = {"enum": ["eager", "on-demand"]}
 _CATEGORIES = {
+    "record_session_event": "P4_session_replay", "replay_session": "P4_session_replay",
     "parse_dxf_2d": "T1_parsing", "parse_step_3d": "T1_parsing",
     "resolve_material": "T2_measurement",
     "optimize_sheet_nesting": "T4_nesting", "validate_sheet_layout": "T4_nesting",

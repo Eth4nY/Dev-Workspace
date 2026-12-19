@@ -10,7 +10,8 @@
 
 ## 当前状态
 
-- **WAVE2C** 提供冻结模型路由、工具与 Skill 注册表、DSH 离线接入包导出和独立校验。默认 11 个 L1 工具，按需加载 4 个平台工具，合计 15 个。见下方离线挂载步骤。
+- **W3-0A** 交付项目模板、双模式签发门禁和 P4 追加式会话回放。默认 11 个 L1 工具，挂载后增加 6 个平台工具，合计 17 个。按[Wave 2 终审意见](docs/WAVE2_终审意见.md)，D1 真实宿主与冻结模型联调待执行，D5 须在 W3-1 退出前闭环。见 [Wave 3 计划与退出门槛](docs/WAVE3_PLAN.md)。
+- **WAVE2C** 提供冻结模型路由、工具与 Skill 注册表、DSH 离线接入包导出和独立校验。见下方离线挂载步骤。
 - **WAVE2B** 已打通合成 GH4169 筒体的 STEP 算量、OCCT 半剖、展开排料、NetworkX 七道工序、审计与 Word 签发。累计 11 个工具支持 SDK、CLI 与 MCP stdio。展开仅按筒身中径和总高估算，未计翻边余量。见 [接口、实测与离线复验](docs/WAVE2B.md)。
 - **WAVE2A** 已实现六库结构校验、样件登记、2D DXF 支架算量、排料复验及受控 Word 导出。当时的八个工具可通过 SDK、CLI、MCP stdio 离线调用。见 [使用说明与复验记录](docs/WAVE2A.md)。
 - 基线：**Wave 1 退出门槛全部闭环（C1–C4 均已达成）**——C1（模板来源登记）、C2（五大 P0 红绿 TDD 与四态签发门禁）、C3（DSH 提交锁定与离线镜像、17 项离线轮子缓存、零依赖 JSON-RPC 2.0 `stdio` MCP 服务端与 SDK/CLI/MCP 三端同源 33 passed）、C4（Wave 2 收窄）全部验证通过，具备进入 Wave 2 条件。
@@ -23,7 +24,7 @@
 ## 快速验证方法
 
 ```bash
-# 在 Workspace 根目录运行 C2、C3 和 WAVE2A–2C 离线回归
+# 在 Workspace 根目录运行 C2、C3、WAVE2A–2C 和 W3-0A 离线回归
 mkdir -p Project_001_AeroSheetMetal/tmp
 export TMPDIR="$PWD/Project_001_AeroSheetMetal/tmp" XDG_CACHE_HOME="$PWD/Project_001_AeroSheetMetal/tmp/cache"
 Project_001_AeroSheetMetal/.venv/bin/python -m pytest -c Project_001_AeroSheetMetal/pyproject.toml Project_001_AeroSheetMetal/tests -v
@@ -50,8 +51,10 @@ SDK 可直接从 `aerosheet_platform` 导入下列函数。CLI 子命令将函�
 
 | 函数 | 行为与限制 |
 | --- | --- |
+| `record_session_event` | 按 `session_id` 在 `log_dir` 追加脱敏 JSONL。事件类型为 `tool_call`、`audit`、`export_gate`、`export_docx` 或 `session_note`。 |
+| `replay_session` | 校验序号、前驱摘要和事件摘要，返回有效前缀、最近修订、审计和授权结果。完整文件摘要为 `replay_digest`。 |
 | `manage_offline_models` | 校验完整目录，再按单卡显存上限、视觉需求和核验标记筛选。优先最高可用档，同档按路由键、模型 ID 升序。显式路由必须满足筛选，无候选时报错。 |
-| `get_tool_skill_registry` | 默认返回 15 个描述符、两个试点件 Skill 和非阻塞仿真状态契约。设 `include_platform_tools=false` 仅列 L1。查询不改变进程内注册表。 |
+| `get_tool_skill_registry` | 默认返回 17 个描述符、两个试点件 Skill 和非阻塞仿真状态契约。设 `include_platform_tools=false` 仅列 L1。查询不改变进程内注册表。 |
 | `export_dsh_offline_bundle` | 默认导出 16GB、eager 配置。自检通过后返回锁引用、stdio、模型、Skill、四个插件节点和 YAML。 |
 | `validate_dsh_offline_config` | 传入 `{"bundle": 导出对象}`。逐项核对锁、治理、端点和插件副本，仅接受本版生成的规范 YAML，返回 valid、checks 和 errors。 |
 
@@ -61,9 +64,26 @@ SDK 可直接从 `aerosheet_platform` 导入下列函数。CLI 子命令将函�
 - `dsh_tool_name` 保存完整命名空间，`dsh_public_name` 按锁定客户端对超过 64 字符的名称截断并加哈希。MCP 的 `tools/call` 始终使用原始工具名。
 - [回归测试](tests/test_wave2c_platform.py) 实测 Python stdio 进程、三端 JSON 字节和离线包校验。镜像在场时还会复算 SHA-256 并读取 TypeScript 字段声明。测试未启动 Node/Cordis 或实际推理服务。
 
+### P4 会话记录与回放
+
+在项目目录按上节挂载后执行。SDK 也可从 `aerosheet_platform` 导入这两个同名函数。每次调用记录工具都追加一行，跨端比较须使用相同初始历史。
+
+```bash
+printf '%s\n' '{"session_id":"trial-01","log_dir":"tmp/sessions","event_type":"audit","revision_id":"r1","audit_status":"pass","run_mode":"synthetic"}' > tmp/event.json
+printf '%s\n' '{"session_id":"trial-01","log_dir":"tmp/sessions"}' > tmp/replay.json
+.venv/bin/python -m aerosheet record-session-event --input tmp/event.json
+.venv/bin/python -m aerosheet replay-session --input tmp/replay.json
+```
+
+调用方显式记录事件，优先记录摘要，勿传入原始凭据或图纸。记录器递归遮蔽敏感键值、路径及代理信息。会话 ID 限 1–64 位英文字母、数字、下划线或连字符。无效链禁止续写，`chain_valid=false` 时摘要仅供排查。哈希链可检出历史行被改动，若要识别整链重写或完整尾行删除，需另存可信摘要比对。日志记录不授予签发权限。
+
+### 运行模式与签发
+
+`plan_process_from_kg` 默认写入 `run_mode="synthetic"`，旧计划缺省时同样处理。此模式的受控 Word 导出在封面、页眉和核心属性标明“合成验证数据·非生产签发”，估算字段与合成定额逐项标注。非法模式产生一级 `unknown`。显式 `production` 遇到估算或合成来源至少为 `needs_review`，导出前复算审计并检查附件，拒签时不创建文件。当前合成图谱、筒体估算展开和优化排料结果均不可据此生产签发。合规样例通过生产分支仅验证软件门禁，正式模板与工艺审批仍待落实。
+
 ### L1 只读资产与来源
 
-[资产路径清单](data/read_only_assets.json) 提供只读根与标准模板位置，导出仍校验原模板 SHA-256。以下为 L1 源码注释对应的基线出处，保留原行号便于复核。
+[资产路径清单](data/read_only_assets.json) 分别登记隔离根与项目自有模板。运行时禁读禁写历史目录，禁止向模板目录写入产物。导出前校验模板 SHA-256。以下为 L1 源码注释对应的基线出处，保留原行号便于复核。
 
 | L1 文件 | 只读出处 |
 | --- | --- |
@@ -74,6 +94,7 @@ SDK 可直接从 `aerosheet_platform` 导入下列函数。CLI 子命令将函�
 
 ## 目录说明
 
+- `templates/` 存放[横屏 A4 登记验证模板](docs/asset_provenance_registry.md)，等待 W3-4 对齐黎明正式模板。
 - `legacy_demo/`：既有可执行网页 Demo 只读基线（其 `outputs/`、`exports/`、`uploads/`、`samples/`、`samples_dwg/` 均由项目级 `.gitignore` 隔离）。
 - `docs/`：架构设计、审计报告、接口契约与决策记录。
 - `src/`：解耦通用工程工具库（Python SDK / CLI / MCP Server）与 DSH (Cordis) 平台插件源码。

@@ -17,16 +17,40 @@ class UnregisteredSampleError(ValueError):
 
 def read_only_assets():
     manifest = json.loads(_ASSETS.read_text(encoding="utf-8"))
-    root = (ROOT / manifest["root"]).resolve()
-    template = (root / manifest["spec_template"]).resolve()
-    if root.parent != ROOT or not template.is_relative_to(root):
+    root = ROOT / manifest["legacy_root"]
+    relative = Path(manifest["spec_template"])
+    template = ROOT / relative
+    directory = ROOT / "templates"
+    if (root.parent != ROOT or root.resolve() != root or directory.resolve() != directory
+            or relative.is_absolute() or ".." in relative.parts or template.resolve() != template
+            or not template.is_relative_to(directory) or template.suffix != ".docx"
+            or template.is_relative_to(root)):
         raise ValueError("Invalid asset manifest")
     return root, template
 
 
-def output_path(path, suffix):
-    target = Path(path).resolve()
-    if (target == _ASSETS.resolve() or target.is_relative_to(read_only_assets()[0])
+def _within(path, directory):
+    # Also protect case-insensitive volumes when an alias uses different casing.
+    return tuple(p.casefold() for p in path.parts[:len(directory.parts)]) == tuple(
+        p.casefold() for p in directory.parts)
+
+
+def input_path(path):
+    archive, _ = read_only_assets()
+    original = Path(path).absolute()
+    if _within(original, archive):
+        raise ValueError("Access to forbidden archive")
+    target = original.resolve()
+    if _within(target, archive):
+        raise ValueError("Access to forbidden archive")
+    return target
+
+
+def output_path(path, suffix, *, extra_read_only=()):
+    target = input_path(path)
+    original = Path(path).absolute()
+    protected = (ROOT / "templates", _ASSETS, *extra_read_only)
+    if (any(_within(target, root) or _within(original, root) for root in protected)
             or target.suffix.lower() != suffix
             or (target.exists() and target.stat().st_nlink > 1)):
         raise ValueError("Invalid output path or read-only baseline")
@@ -34,10 +58,11 @@ def output_path(path, suffix):
 
 
 def load_registry(registry_path):
-    if not registry_path or not Path(registry_path).exists():
+    path = input_path(registry_path) if registry_path else None
+    if not path or not path.exists():
         return {"schema_version": SCHEMA_VERSION, "samples": []}
     try:
-        bundle = json.loads(Path(registry_path).read_text(encoding="utf-8"))
+        bundle = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise UnregisteredSampleError("Unreadable sample registry") from exc
     if (not isinstance(bundle, dict) or bundle.get("schema_version") != SCHEMA_VERSION
@@ -54,7 +79,7 @@ def _complete(entry):
 
 def register_sample(sample_path, registry_path, *, name, category, source, desensitization):
     target = output_path(registry_path, ".json")
-    sample = Path(sample_path)
+    sample = input_path(sample_path)
     entry = dict(name=name, category=category, source=source, desensitization=desensitization,
                  filename=sample.name, sha256=sha256(sample.read_bytes()).hexdigest())
     if not _complete(entry) or sample.resolve() == target:
@@ -69,7 +94,7 @@ def register_sample(sample_path, registry_path, *, name, category, source, desen
 
 
 def verify_sample_registered(sample_path, registry_path):
-    path = Path(sample_path)
+    path = input_path(sample_path)
     digest = sha256(path.read_bytes()).hexdigest()
     for entry in load_registry(registry_path)["samples"]:
         if (entry.get("filename") == path.name and entry.get("sha256") == digest

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 from typing import Any, Sequence
 
 from aerosheet.audit import audit_process_plan, authorize_spec_export
@@ -12,10 +11,11 @@ from aerosheet.contracts import tool_json
 from aerosheet.materials import resolve_material
 from aerosheet.mcp_tools import call_tool, list_tools, load_tool_providers
 from aerosheet.nesting import validate_sheet_layout
+from aerosheet.sample_registry import input_path
 
 
 def _read_json(path_str: str) -> dict[str, Any]:
-    return json.loads(Path(path_str).read_text(encoding="utf-8"))
+    return json.loads(input_path(path_str).read_text(encoding="utf-8"))
 
 
 def _emit_json(data: Any) -> None:

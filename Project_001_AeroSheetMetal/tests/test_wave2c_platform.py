@@ -100,7 +100,7 @@ def test_custom_vision_and_explicit_route():
 
 BRIDGE = "aerosheet_platform.mcp_bridge"
 TOOLS = {"manage_offline_models", "get_tool_skill_registry", "export_dsh_offline_bundle",
-         "validate_dsh_offline_config"}
+         "validate_dsh_offline_config", "record_session_event", "replay_session"}
 
 
 def test_registry_and_simulation_without_mutating_l1():
@@ -109,7 +109,7 @@ def test_registry_and_simulation_without_mutating_l1():
     registry = get_tool_skill_registry(server_name="shop-1")
     tools = {t["name"]: t for t in registry["tools"]}
     assert len(base) == len(get_tool_skill_registry(include_platform_tools=False)["tools"]) == 11
-    assert len(tools) == 15
+    assert len(tools) == 17
     assert set(tools) == {t["name"] for t in base} | TOOLS
     for name, descriptor in tools.items():
         assert descriptor["dsh_tool_name"] == f"mcp__shop-1__{name}"
@@ -211,7 +211,7 @@ def mounted(request, offline_env):
 def test_live_stdio_sdk_cli_bytes(mounted, rpc, offline_env, tmp_path):
     import aerosheet_platform as sdk
     descriptors = handshake(rpc)
-    assert len(descriptors) == (15 if mounted else 11)
+    assert len(descriptors) == (17 if mounted else 11)
     by_name = {d["name"]: d for d in descriptors}
     assert set(by_name) == mcp_tools.BUILTIN_NAMES | (TOOLS if mounted else set())
     for d in descriptors:
@@ -248,7 +248,7 @@ def test_explicit_provider_flags(offline_env):
     mcp = subprocess.check_output([sys.executable, "-m", "aerosheet.mcp_server", *options],
                                   env=offline_env, cwd=PROJECT_ROOT, timeout=10,
                                   input=(tool_json(request("tools/list")) + "\n").encode())
-    assert len(json.loads(cli)) == 15
+    assert len(json.loads(cli)) == 17
     assert json.loads(cli) == json.loads(mcp)["result"]["tools"]
 
 

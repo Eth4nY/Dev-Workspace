@@ -3,14 +3,13 @@
 from hashlib import sha256
 from io import StringIO
 import math
-from pathlib import Path
 
 from shapely.geometry import LineString, Polygon
 from shapely.ops import polygonize_full
 
 from aerosheet.contracts import make_meta
 from aerosheet.materials import resolve_material
-from aerosheet.sample_registry import UnregisteredSampleError, verify_sample_registered
+from aerosheet.sample_registry import UnregisteredSampleError, input_path, verify_sample_registered
 
 
 def _edges(entity):
@@ -94,7 +93,7 @@ def _contours(doc):
 
 def parse_dxf_2d(dxf_path, *, material=None, thickness_mm=None,
                  sample_registry_path=None, strict_registry=False):
-    path = Path(dxf_path)
+    path = input_path(dxf_path)
     record = verify_sample_registered(path, sample_registry_path) if strict_registry else None
     raw = path.read_bytes()
     digest = sha256(raw).hexdigest()

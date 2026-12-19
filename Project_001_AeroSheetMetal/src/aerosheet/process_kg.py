@@ -124,7 +124,7 @@ def _card(graph, key, active):
 
 def plan_process_from_kg(geometry, *, material=None, part_no="SYN-CYL-01", part_name="合成筒体件",
                          revision_id="wave2b-rev-01", nesting_layout=None, hlr_projection=None,
-                         db_bundle=None):
+                         db_bundle=None, run_mode="synthetic"):
     graph = build_process_graph(db_bundle)
     alloy = resolve_material(geometry.get("material") if material is None else material)
     grade = alloy["material"]
@@ -143,7 +143,8 @@ def plan_process_from_kg(geometry, *, material=None, part_no="SYN-CYL-01", part_
     gauges = [dict(graph.nodes[n]["record"], reason="复核包络、壁厚或内径")
               for n in ids if graph.nodes[n]["type"] == "gauge"]
     aux = [graph.nodes[n]["record"] for n in ids if graph.nodes[n]["type"] == "auxiliary"]
-    plan = dict(revision_id=revision_id, part_no=part_no, part_name=part_name, part_type=family,
+    plan = dict(run_mode=run_mode, knowledge_source="synthetic_process_graph",
+                revision_id=revision_id, part_no=part_no, part_name=part_name, part_type=family,
                 material=grade, material_status=alloy["status"], unit="mm", geometry=deepcopy(geometry),
                 gauges=gauges, auxiliaries=aux, operations=[_card(graph, op, active) for op in path],
                 knowledge_hash=graph.graph["revision_id"], route_path_ids=path)

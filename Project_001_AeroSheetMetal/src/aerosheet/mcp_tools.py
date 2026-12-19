@@ -59,7 +59,7 @@ _TOOLS = dict([
     _tool(plan_process_from_kg, "process_kg", "Trace a synthetic process route through the offline graph.",
           dict(geometry="object"), material=_NULLABLE_STRING, part_no="string", part_name="string",
           revision_id="string", nesting_layout=["object", "null"], hlr_projection=["object", "null"],
-          db_bundle=["object", "null"]),
+          db_bundle=["object", "null"], run_mode={"enum": ["synthetic", "production"]}),
     _tool(optimize_sheet_nesting, "sheet_nesting", "Optimize and validate a repeatable sheet pattern.",
           dict(part_polygon={"anyOf": [{"type": "array"},
                                        SCHEMAS["step_3d"]["properties"]["developed_blank"]]}),

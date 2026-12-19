@@ -47,11 +47,50 @@ def _is_antioxidation_coating(op: dict[str, Any]) -> bool:
     )
 
 
+def has_estimate(value):
+    """Include derived quantities, even when the enclosing geometry is exact."""
+    if isinstance(value, dict):
+        return bool(value.get("is_estimated")) or any(map(has_estimate, value.values()))
+    return isinstance(value, (list, tuple)) and any(map(has_estimate, value))
+
+
+def synthetic_label(value):
+    text = str(value).casefold()
+    return any(marker in text for marker in ("synthetic", "syn-", "合成"))
+
+
+def has_synthetic_source(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("source", "knowledge_source", "auxiliaries", "aux_materials",
+                       "standards", "standards_cited", "standards_tests", "std_ref"):
+                if synthetic_label(item):
+                    return True
+            elif has_synthetic_source(item):
+                return True
+    return isinstance(value, (list, tuple)) and any(map(has_synthetic_source, value))
+
+
 def audit_process_plan(plan: dict[str, Any]) -> dict[str, Any]:
     """Run deterministic 4-level audit and return a hash-bound AuditReport."""
     findings: list[dict[str, Any]] = []
     revision_id = str(plan.get("revision_id") or "").strip()
     payload_hash = compute_payload_hash(plan)
+
+    mode = plan.get("run_mode", "synthetic")
+    estimated = has_estimate(plan)
+    if mode not in ("synthetic", "production"):
+        findings.append(dict(level=1, severity="unknown", code="INVALID_RUN_MODE",
+                             message="Expected synthetic or production run mode."))
+    elif mode == "production":
+        if estimated:
+            findings.append(dict(level=1, severity="needs_review",
+                                 code="PRODUCTION_ESTIMATED_VALUE_REQUIRES_REVIEW",
+                                 message="Verify estimated quantities before production."))
+        if has_synthetic_source(plan):
+            findings.append(dict(level=1, severity="needs_review",
+                                 code="PRODUCTION_SYNTHETIC_DATA_BLOCKED",
+                                 message="Replace synthetic sources before production."))
 
     # Level 1: Unit & Material resolution (R4: no silent TC4 fallback)
     unit = str(plan.get("unit") or "").strip().lower()
@@ -227,8 +266,7 @@ def audit_process_plan(plan: dict[str, Any]) -> dict[str, Any]:
             tool_name="audit_process_plan",
             unit=unit or "unknown",
             source=str(plan.get("source") or "deterministic_l1_engine"),
-            is_estimated=bool(plan.get("is_estimated") or geom.get("is_estimated")
-                              or (nesting_layout or {}).get("is_estimated")),
+            is_estimated=estimated,
         ),
         "status": status,
         "c2_status": AUDIT_STATUS_C2_MAP[status],

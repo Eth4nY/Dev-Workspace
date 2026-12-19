@@ -3,23 +3,44 @@
 from copy import deepcopy
 from hashlib import sha256
 from io import BytesIO
-from pathlib import Path
 import re
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from docx import Document
-from docx.shared import Mm, RGBColor
+from docx.shared import Mm, Pt, RGBColor
 from docx.text.paragraph import Paragraph
 
-from aerosheet.audit import ExportBlockedError, authorize_spec_export
+from aerosheet.audit import (ExportBlockedError, authorize_spec_export, has_estimate,
+                              has_synthetic_source, synthetic_label)
 from aerosheet.contracts import compute_payload_hash, make_meta
 from aerosheet.hlr_projection import projection_matches, render_hlr_section_png
 from aerosheet.materials import resolve_material
 from aerosheet.nesting import render_layout_png, render_part_sketch_png, validate_sheet_layout
-from aerosheet.sample_registry import atomic_write, output_path, read_only_assets
+from aerosheet.sample_registry import atomic_write, input_path, output_path, read_only_assets
 
 _TEMPLATE_SHA = "edf4620821aa3aa22abeabe473ed35de7f2287d0a22cf79441b112635664db59"
-_TOKEN = re.compile(r"{{\s*([^{}]+?)\s*}}|{%.*?%}")
+_TOKEN = re.compile(r"{{\s*([^{}]+?)\s*}}( *(?:mm[²³]?|cm³|m²|g|%|件))?|{%.*?%}")
+_MARK = "合成验证数据·非生产签发"
+_EST = "（估算）"
+
+
+def _mark_document(doc):
+    for paragraph, size in ((doc.paragraphs[0], 14), (doc.sections[0].header.paragraphs[0], 10)):
+        run = paragraph.add_run("    " + _MARK)
+        run.bold = True
+        run.font.size = Pt(size)
+        run.font.color.rgb = RGBColor.from_string("992E17")
+    doc.core_properties.subject = doc.core_properties.comments = _MARK
+
+
+def _quota_rows(plan):
+    for row in plan.get("auxiliaries") or plan.get("aux_materials") or []:
+        if row.get("quota") is not None and (synthetic_label(row) or has_estimate(row)
+                                             or plan.get("is_estimated")):
+            label = "（合成估算）" if synthetic_label(row) else _EST
+            yield dict(row, quota=_display(row["quota"]) + label)
+        else:
+            yield row
 
 
 def _display(value):
@@ -32,7 +53,15 @@ def _display(value):
     return str(value)
 
 
-def _fill(element, parent, fields):
+def _fill(element, parent, fields, estimated=()):
+    def replace(match):
+        key = match[1]
+        if not key:
+            return ""
+        value = _display(fields.get(key))
+        suffix = _EST if key in estimated and value != "—" else ""
+        return value + (match[2] or "") + suffix
+
     # Work at paragraph scope so a placeholder split across Word runs is still replaced.
     for node in element.xpath(".//w:p"):
         p = Paragraph(node, parent)
@@ -44,7 +73,7 @@ def _fill(element, parent, fields):
             continue
         text = text.replace("（标准可编辑模板）", "")
         text = re.sub(r"\s*（(?:例：|填写|可按需).*?$", "", text)
-        text = _TOKEN.sub(lambda m: _display(fields.get(m[1])) if m[1] else "", text)
+        text = _TOKEN.sub(replace, text)
         first, *others = p.runs
         first.text = text
         for run in others:
@@ -96,23 +125,40 @@ def _populate(doc, plan, gate, part, layout, projection):
         raise ExportBlockedError("No operation cards")
     fields = {**plan, **layout, **part, **resolve_material(plan["material"])}
     revision = gate["target_revision_id"]
+    estimated = set()
+    geometry_estimate = plan.get("is_estimated") or part.get("is_estimated")
+    blank_estimate = geometry_estimate or (part.get("developed_blank") or {}).get("is_estimated")
+    layout_estimate = blank_estimate or layout.get("is_estimated")
+    if geometry_estimate:
+        estimated.update(("bbox_w_mm", "bbox_h_mm", "bbox_z_mm", "total_surface_area_mm2",
+                          "total_surface_area_m2", "volume_mm3", "volume_cm3", "mass_g"))
+        if part.get("thickness_source") != "输入参数":
+            estimated.add("thickness_mm")
+    if blank_estimate:
+        estimated.update(("net_area_mm2", "total_cut_perimeter_mm"))
+    label = _EST if layout_estimate else ""
+    if layout_estimate:
+        estimated.update(("placed_count", "bbox_utilization_pct", "net_utilization_pct"))
     fields.update(spec_no=plan.get("spec_no", revision), op_count=len(operations),
                   total_pages=len(operations) + 3, author_or_engine=plan.get("author_or_engine", "AeroSheet"),
                   audit_repaired_log=f"{gate['audit_status']}  /  {revision}",
                   rolling_note=layout.get("strategy"), nest_summary=(
-                      f"{layout['placed_count']} 件/板，净利用率 {layout['net_utilization_pct']:.2f}%"
+                      f"{layout['placed_count']} 件{label}/板，净利用率 {layout['net_utilization_pct']:.2f}%{label}"
                       if "net_utilization_pct" in layout else None))
     if "developed_blank" in part:
         blank = part["developed_blank"]
         length, width = blank["unfolded_length_mm"], blank["unfolded_width_mm"]
+        mark = _EST if blank_estimate else ""
+        dims = f"展开 {_display(length)} mm{mark} × {_display(width)} mm{mark}"
+        note = "，未计翻边余量" if blank.get("is_estimated") else ""
         fields.update(parse_mode="STEP / OCCT", thickness_source="同轴圆柱半径差",
                       net_area_mm2=length * width, total_cut_perimeter_mm=2 * (length + width),
-                      rolling_note=f"{layout.get('strategy', '')} 筒身估算，未计翻边余量")
+                      rolling_note=f"{layout.get('strategy', '')} {dims}{note}")
     directory, materials, header, card = doc.tables[2:]
     _rows(directory, operations, "op")
     gauges, auxiliaries = materials.cell(0, 0).tables
     _rows(gauges, plan["gauges"], "g")
-    _rows(auxiliaries, plan.get("auxiliaries") or plan.get("aux_materials") or [], "aux")
+    _rows(auxiliaries, _quota_rows(plan), "aux")
 
     # Detach the sample card (including its spacer), retaining the section and page break.
     body = doc._element.body
@@ -123,12 +169,12 @@ def _populate(doc, plan, gate, part, layout, projection):
         if rel.reltype.endswith("/image"):
             doc.part.drop_rel(rel.rId)
     _picture(materials, 1, render_layout_png, layout)
-    _fill(body, doc, fields)
+    _fill(body, doc, fields, estimated)
     for section in doc.sections:
         for story in (section.header, section.footer, section.first_page_header,
                       section.first_page_footer, section.even_page_header, section.even_page_footer):
             if not story.is_linked_to_previous:
-                _fill(story._element, story, fields)
+                _fill(story._element, story, fields, estimated)
     for i, op in enumerate(operations):
         if i:
             doc.add_page_break()
@@ -142,8 +188,8 @@ def _populate(doc, plan, gate, part, layout, projection):
             _picture(detail, 0, render_part_sketch_png, part if "outer" in part else None,
                      op_label=label)
         values = {**fields, **{f"op.{k}": v for k, v in op.items()}}
-        _fill(top._tbl, top, values)
-        _fill(detail._tbl, detail, values)
+        _fill(top._tbl, top, values, estimated)
+        _fill(detail._tbl, detail, values, estimated)
 
 
 def _package(doc):
@@ -179,9 +225,12 @@ def export_gated_docx(plan, audit_report, out_docx_path, *, parsed=None, nesting
                 subset = {k: value.get(k) for k in embedded} if key == "parsed_hash" and key in plan else value
                 if compute_payload_hash(subset) != compute_payload_hash(embedded):
                     raise ExportBlockedError(f"Altered {field}")
-    target = output_path(out_docx_path, ".docx")
-    template = Path(template_path or read_only_assets()[1])
-    if target == template.resolve():
+    try:
+        target = output_path(out_docx_path, ".docx")
+        template = input_path(template_path or read_only_assets()[1])
+    except ValueError as exc:
+        raise ExportBlockedError("Forbidden output or template path") from exc
+    if target == template:
         raise ExportBlockedError("Refusing to overwrite template")
     # Optional detached inputs must be bound by value or digest in the audited payload.
     geometry = plan["geometry"]
@@ -189,6 +238,10 @@ def export_gated_docx(plan, audit_report, out_docx_path, *, parsed=None, nesting
     audited_layout = plan.get("nesting_layout") or {}
     layout = audited_layout if nesting is None else nesting
     projection = plan.get("hlr_projection") if hlr is None else hlr
+    production = plan.get("run_mode") == "production"
+    attachments = (parsed, nesting, hlr)
+    if production and (has_estimate(attachments) or has_synthetic_source(attachments)):
+        raise ExportBlockedError("Production attachments require review")
     if projection is not None and not projection_matches(projection, part):
         raise ExportBlockedError("Projection differs from audited geometry")
     grade = resolve_material(plan["material"])["material"]
@@ -201,12 +254,14 @@ def export_gated_docx(plan, audit_report, out_docx_path, *, parsed=None, nesting
         raise ExportBlockedError("Unregistered specification template")
     doc = Document(BytesIO(raw))
     _populate(doc, plan, gate, part, layout, projection)
+    if not production:
+        _mark_document(doc)
     doc.core_properties.identifier = gate["actual_payload_hash"]
     payload = _package(doc)
     atomic_write(target, payload)
     return {
         **make_meta(tool_name="export_gated_docx", source="registered_a4_template", unit="bytes",
-                    is_estimated=bool(part.get("is_estimated") or layout.get("is_estimated"))),
+                    is_estimated=audit_report["is_estimated"] or has_estimate(attachments)),
         "exported": True, "revision_id": gate["target_revision_id"],
         "audit_status": gate["audit_status"], "payload_hash": gate["actual_payload_hash"],
         "output_sha256": sha256(payload).hexdigest(), "output_bytes": len(payload),
