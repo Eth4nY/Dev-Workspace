@@ -106,8 +106,7 @@ _CLIENT = record(transport={"const": "stdio"}, serverName=SERVER, command={"cons
                  args={"const": _ARGS}, cwd={"const": _CWD}, env={"enum": [_ENV, _EXT_ENV]},
                  toolCallTimeoutMs=_TIMEOUT, startupTimeoutMs=_TIMEOUT, closeTimeoutMs=_TIMEOUT,
                  expandTemplates={"const": False}, failOnStartupError={"const": True}, toolLoading=LOADING)
-_PLUGINS = (
-    ("mcp-client", _CLIENT),
+_OVERRIDES = (
     ("llm-pi-ai", record(providers=PROVIDERS)),
     ("agent-default-model", DEFAULT_MODEL),
     ("skill-filesystem", {"const": _SKILL_PROVIDER}),
@@ -118,12 +117,12 @@ _REPORT = dict(valid=BOOL, checks={"const": _CHECKS}, errors=array(TEXT))
 VALIDATION_RESULT = result_schema("validate_dsh_offline_config", **_REPORT)
 
 
-def _plugin_name(key):
-    return "@deepseek-ai/dsh-" + key
-
-
+_MCP_NAME = "@deepseek-ai/dsh-mcp-client"
+_MCP_NODE = record(id={"type": "string", "pattern": "^mcp-[A-Za-z0-9_-]{1,32}$"},
+                   name={"const": _MCP_NAME}, config=_CLIENT)
 _ENTRIES = {"type": "array", "minItems": 4, "maxItems": 4, "prefixItems": [
-    record(id=TEXT, name={"const": _plugin_name(key)}, config=schema) for key, schema in _PLUGINS
+    *(record(id={"const": key}, config=schema) for key, schema in _OVERRIDES),
+    record(insert={**array(_MCP_NODE, 1), "maxItems": 1}),
 ]}
 _BODY = result_schema(
     "export_dsh_offline_bundle", dsh_lock_ref={"const": _LOCK}, dsh_mcp_client=_CLIENT,
@@ -136,18 +135,22 @@ BUNDLE_RESULT["properties"]["validation"] = {"const": dict(valid=True, checks=_C
 BUNDLE_RESULT["required"].append("validation")
 
 
+def _flow(config):
+    # JSON flow mappings are valid YAML 1.2. Quote all user data and sort keys.
+    return json.dumps(config, sort_keys=True, allow_nan=False)
+
+
 def _patch(client, llm, skills):
-    configs = (client, {"providers": llm["providers"]}, llm["default_model"], skills)
-    entries = []
-    lines = ["- insert:"]
-    for (key, _), config in zip(_PLUGINS, configs, strict=True):
-        node_id = "mcp-" + client["serverName"] if key == "mcp-client" else key
-        name = _plugin_name(key)
-        entries.append(dict(id=node_id, name=name, config=deepcopy(config)))
-        # JSON flow mappings are valid YAML 1.2. Quote all user data and sort keys.
-        flow = json.dumps(config, sort_keys=True, allow_nan=False)
-        lines.extend([f"    - id: {node_id}", f"      name: '{name}'", f"      config: {flow}"])
-    return entries, "\n".join(lines) + "\n"
+    configs = ({"providers": llm["providers"]}, llm["default_model"], skills)
+    overrides = [dict(id=key, config=deepcopy(config))
+                 for (key, _), config in zip(_OVERRIDES, configs, strict=True)]
+    mcp = dict(id="mcp-" + client["serverName"], name=_MCP_NAME, config=deepcopy(client))
+    lines = []
+    for node in overrides:
+        lines.extend([f"- id: {node['id']}", f"  config: {_flow(node['config'])}"])
+    lines.extend(["- insert:", f"    - id: {mcp['id']}", f"      name: '{mcp['name']}'",
+                  f"      config: {_flow(mcp['config'])}"])
+    return [*overrides, {"insert": [mcp]}], "\n".join(lines) + "\n"
 
 
 def _provider_errors(llm):
@@ -157,7 +160,7 @@ def _provider_errors(llm):
     for route, profile in providers.items():
         if not local_url(profile["baseURL"]):
             yield "dsh_llm_provider.providers: invalid offline baseURL or proxy port"
-        labels = [route, profile["displayName"], profile.get("apiKeyEnv", "")]
+        labels = [route, profile["displayName"], profile["apiKeyEnv"]]
         seen = set()
         for model in profile["models"]:
             labels.extend([model["id"], model["name"]])

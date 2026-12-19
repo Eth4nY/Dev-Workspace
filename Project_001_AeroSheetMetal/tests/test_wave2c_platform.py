@@ -59,6 +59,7 @@ def test_offline_routing(tier):
         "requires_l1_gate_for_export": True,
     }
     config = result["dsh_provider_config"]
+    assert {p["apiKeyEnv"] for p in config["providers"].values()} == {"AEROSHEET_LOCAL_LLM_API_KEY"}
     selected = config["default_model"]
     assert selected["model"] == result["recommended_model"]["model_id"]
     assert selected["provider"] in config["providers"]
@@ -80,6 +81,19 @@ def test_reject_unsafe_models_even_if_filtered(change):
     model = manage_offline_models()["models"][0]
     with pytest.raises(ValueError):
         manage_offline_models([{**model, "offline_verified": False, **change}])
+
+
+def test_route_shares_one_explicit_api_key_env_across_models():
+    from aerosheet_platform import manage_offline_models
+    first = dict(manage_offline_models()["models"][0], model_id="a", vram_tier="16GB")
+    second = dict(first, model_id="b", api_key_env="LOCAL_VLLM_API_KEY")
+    result = manage_offline_models([first, second])
+    assert result == manage_offline_models([second, first])
+    profile = result["dsh_provider_config"]["providers"][first["route_key"]]
+    assert profile["apiKeyEnv"] == "LOCAL_VLLM_API_KEY"
+    assert [model["id"] for model in profile["models"]] == ["a", "b"]
+    with pytest.raises(ValueError, match="api_key_env"):
+        manage_offline_models([dict(first, api_key_env="OTHER_KEY"), second])
 
 
 def test_custom_vision_and_explicit_route():
@@ -141,11 +155,58 @@ def test_offline_bundle_roundtrip():
     assert client["cwd"] == "${WORKSPACE_ROOT}/Project_001_AeroSheetMetal"
     assert bundle["dsh_skill_provider"]["includeDefaultRoots"] is False
     assert bundle["dsh_llm_provider"]["default_model"]["provider"] == "local16"
-    assert len(bundle["cordis_patch_entries"]) == 4
-    assert bundle["cordis_patch_yaml"].startswith("- insert:")
+    llm = bundle["dsh_llm_provider"]
+    overrides = [
+        {"id": "llm-pi-ai", "config": {"providers": llm["providers"]}},
+        {"id": "agent-default-model", "config": llm["default_model"]},
+        {"id": "skill-filesystem", "config": bundle["dsh_skill_provider"]},
+    ]
+    mcp = {"id": "mcp-aerosheet", "name": "@deepseek-ai/dsh-mcp-client", "config": client}
+    assert bundle["cordis_patch_entries"] == [*overrides, {"insert": [mcp]}]
+    lines = bundle["cordis_patch_yaml"].splitlines()
+    for node in overrides:
+        assert lines.pop(0) == "- id: " + node["id"]
+        assert lines.pop(0) == "  config: " + json.dumps(node["config"], sort_keys=True)
+    assert lines[:3] == ["- insert:", "    - id: mcp-aerosheet", "      name: '@deepseek-ai/dsh-mcp-client'"]
+    assert lines[3:] == ["      config: " + json.dumps(client, sort_keys=True)]
     assert bundle["validation"]["valid"] is True
     assert validate_dsh_offline_config(json.loads(tool_json(bundle)))["valid"] is True
-    assert not re.search(r"/Users/|10808|proxy|api_key", tool_json(bundle), re.I)
+    assert not re.search(r'/Users/|10808|proxy|"api_?key"\s*:', tool_json(bundle), re.I)
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_reject_reinserted_base_plugin(index):
+    from aerosheet_platform import export_dsh_offline_bundle, validate_dsh_offline_config
+    bundle = export_dsh_offline_bundle()
+    entries = bundle["cordis_patch_entries"]
+    node = entries.pop(index)
+    entries[-1]["insert"].append(node)
+    lines = bundle["cordis_patch_yaml"].splitlines()
+    moved = lines[2 * index:2 * index + 2]
+    del lines[2 * index:2 * index + 2]
+    lines.extend("    " + line for line in moved)
+    bundle["cordis_patch_yaml"] = "\n".join(lines) + "\n"
+    assert validate_dsh_offline_config(bundle)["valid"] is False
+
+
+@pytest.mark.parametrize("bad", [None, "", "9INVALID", "bad-var", "sensitive value"])
+def test_reject_invalid_api_key_env_even_with_matching_patch(bad):
+    from aerosheet_platform import export_dsh_offline_bundle, validate_dsh_offline_config
+    bundle = export_dsh_offline_bundle()
+    config = bundle["cordis_patch_entries"][0]["config"]
+    for source in (bundle["dsh_llm_provider"], config):
+        profile = source["providers"]["vision16"]
+        if bad is None:
+            profile.pop("apiKeyEnv", None)
+        else:
+            profile["apiKeyEnv"] = bad
+    lines = bundle["cordis_patch_yaml"].splitlines()
+    lines[1] = "  config: " + json.dumps(config, sort_keys=True)
+    bundle["cordis_patch_yaml"] = "\n".join(lines) + "\n"
+    report = validate_dsh_offline_config(bundle)
+    assert report["valid"] is False
+    assert any(error.startswith("dsh_llm_provider.providers.") for error in report["errors"])
+    assert "sensitive" not in tool_json(report)
 
 
 @pytest.mark.parametrize(("path", "bad"), [
@@ -159,7 +220,7 @@ def test_offline_bundle_roundtrip():
     (("dsh_llm_provider", "providers", "local16", "api_key"), "sensitive"),
     (("dsh_llm_provider", "default_model", "provider"), "missing"),
     (("dsh_skill_provider", "includeDefaultRoots"), True),
-    (("cordis_patch_entries", 0, "config", "args"), ["-c", "sensitive"]),
+    (("cordis_patch_entries", 3, "insert", 0, "config", "args"), ["-c", "sensitive"]),
     (("cordis_patch_yaml",), "- insert: sensitive"),
     (("governance_guard", "can_override_audit_status"), 0),
     (("governance_guard", "requires_l1_gate_for_export"), False),
@@ -292,13 +353,9 @@ def test_pinned_mirror_and_yaml_plugin_contract():
     assert "const MAX_PUBLIC_NAME_LENGTH = 64" in sources["naming"]
     assert "const HASH_LENGTH = 12" in sources["naming"]
     bundle = export_dsh_offline_bundle()
-    lines = bundle["cordis_patch_yaml"].splitlines()
-    assert lines.pop(0) == "- insert:"
-    for node in bundle["cordis_patch_entries"]:
-        assert lines.pop(0) == "    - id: " + node["id"]
-        assert lines.pop(0) == "      name: '" + node["name"] + "'"
-        assert json.loads(lines.pop(0).removeprefix("      config: ")) == node["config"]
-        source = sources[node["name"].removeprefix("@deepseek-ai/dsh-")]
+    *overrides, insertion = bundle["cordis_patch_entries"]
+    for node in [*overrides, *insertion["insert"]]:
+        source = sources[node.get("name", node["id"]).removeprefix("@deepseek-ai/dsh-")]
         keys = list(node["config"])
         if "providers" in keys:
             for profile in node["config"]["providers"].values():
@@ -306,7 +363,6 @@ def test_pinned_mirror_and_yaml_plugin_contract():
                 keys.extend(profile["models"][0])
         for field in keys:
             assert re.search(r"\b" + field + r"\??:", source)
-    assert not lines
 
 
 @pytest.mark.parametrize("host", ["10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.0.2",

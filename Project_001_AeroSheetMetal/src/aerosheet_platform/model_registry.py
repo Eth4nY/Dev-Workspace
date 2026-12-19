@@ -13,6 +13,7 @@ TIERS = ("8GB", "16GB", "24GB", "48GB", "80GB")
 TIER = {"enum": list(TIERS)}
 ROUTE = {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"}
 ENV_NAME = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}
+_DEFAULT_API_KEY_ENV = "AEROSHEET_LOCAL_LLM_API_KEY"
 MODEL_ID = {"type": "string", "pattern": r"^[\w-][\w.+-]*(?:/[\w-][\w.+-]*)*(?::[\w.-]+)?$"}
 DISPLAY = {"type": "string", "pattern": r"^[\w(（][\w .+()（）-]*$"}
 MODALITIES = {"enum": [["text"], ["text", "image"]]}
@@ -27,8 +28,7 @@ MODELS = {"anyOf": [array(MODEL, 1), {"type": "null"}]}
 PROVIDER_MODEL = record(id=MODEL_ID, name=DISPLAY, contextWindow=POSITIVE, maxTokens=POSITIVE,
                         input=MODALITIES, reasoningEfforts={"const": False})
 PROFILE = record(displayName=DISPLAY, api={"const": "openai-completions"},
-                 baseURL=URL, models=array(PROVIDER_MODEL, 1))
-PROFILE["properties"]["apiKeyEnv"] = ENV_NAME
+                 baseURL=URL, apiKeyEnv=ENV_NAME, models=array(PROVIDER_MODEL, 1))
 PROVIDERS = {"type": "object", "minProperties": 1, "propertyNames": ROUTE, "additionalProperties": PROFILE}
 DEFAULT_MODEL = record(provider=ROUTE, model=MODEL_ID)
 PROVIDER_CONFIG = record(providers=PROVIDERS, default_model=DEFAULT_MODEL)
@@ -83,7 +83,7 @@ def _catalog(models):
     rows = _examples() if models is None else deepcopy(models)
     if not Draft202012Validator(array(MODEL, 1)).is_valid(rows):
         raise ValueError("Invalid model declaration or unsupported field")
-    seen, routes = set(), {}
+    seen, routes, route_env = set(), {}, {}
     for row in rows:
         key = row["route_key"]
         if not local_url(row["base_url"]) or not all(valid_label(v) for v in row.values() if isinstance(v, str)):
@@ -91,11 +91,16 @@ def _catalog(models):
         if any(type(row[k]) is not int for k in ("context_window", "max_tokens")):
             raise ValueError("Expected integer token limits")
         identity = (key, row["model_id"])
-        endpoint = (row["engine"], row["base_url"], row.get("api_key_env"))
+        endpoint = (row["engine"], row["base_url"])
         if identity in seen or routes.setdefault(key, endpoint) != endpoint:
             raise ValueError("Duplicate model or conflicting provider route")
+        if "api_key_env" in row:
+            env = row["api_key_env"]
+            if route_env.setdefault(key, env) != env:
+                raise ValueError("Conflicting api_key_env declarations for one provider route")
         seen.add(identity)
-    return sorted(rows, key=lambda m: (-TIERS.index(m["vram_tier"]), m["route_key"], m["model_id"]))
+    rows.sort(key=lambda m: (-TIERS.index(m["vram_tier"]), m["route_key"], m["model_id"]))
+    return rows, route_env
 
 
 def manage_offline_models(models=None, *, required_vram_tier=None, require_vision=False,
@@ -105,7 +110,7 @@ def manage_offline_models(models=None, *, required_vram_tier=None, require_visio
         raise ValueError("Invalid VRAM tier")
     if type(require_vision) is not bool or type(only_verified) is not bool:
         raise ValueError("Expected boolean routing filters")
-    rows = _catalog(models)
+    rows, route_env = _catalog(models)
     ceiling = TIERS.index(required_vram_tier or TIERS[-1])
     eligible = [m for m in rows if TIERS.index(m["vram_tier"]) <= ceiling
                 and (not require_vision or "image" in m["modalities"])
@@ -116,9 +121,8 @@ def manage_offline_models(models=None, *, required_vram_tier=None, require_visio
     providers = {}
     for m in eligible:
         profile = providers.setdefault(m["route_key"], dict(
-            displayName=m["display_name"], api="openai-completions", baseURL=m["base_url"], models=[]))
-        if "api_key_env" in m:
-            profile["apiKeyEnv"] = m["api_key_env"]
+            displayName=m["display_name"], api="openai-completions", baseURL=m["base_url"],
+            apiKeyEnv=route_env.get(m["route_key"], _DEFAULT_API_KEY_ENV), models=[]))
         profile["models"].append(dict(id=m["model_id"], name=m["display_name"],
                                       contextWindow=m["context_window"], maxTokens=m["max_tokens"],
                                       input=m["modalities"][:], reasoningEfforts=False))

@@ -55,10 +55,12 @@ SDK 可直接从 `aerosheet_platform` 导入下列函数。CLI 子命令将函�
 | `replay_session` | 校验序号、前驱摘要和事件摘要，返回有效前缀、最近修订、审计和授权结果。完整文件摘要为 `replay_digest`。 |
 | `manage_offline_models` | 校验完整目录，再按单卡显存上限、视觉需求和核验标记筛选。优先最高可用档，同档按路由键、模型 ID 升序。显式路由必须满足筛选，无候选时报错。 |
 | `get_tool_skill_registry` | 默认返回 17 个描述符、两个试点件 Skill 和非阻塞仿真状态契约。设 `include_platform_tools=false` 仅列 L1。查询不改变进程内注册表。 |
-| `export_dsh_offline_bundle` | 默认导出 16GB、eager 配置。自检通过后返回锁引用、stdio、模型、Skill、四个插件节点和 YAML。 |
+| `export_dsh_offline_bundle` | 默认导出 16GB、eager 配置。自检通过后返回锁引用、stdio、模型、Skill、结构化补丁和对应 YAML。 |
 | `validate_dsh_offline_config` | 传入 `{"bundle": 导出对象}`。逐项核对锁、治理、端点和插件副本，仅接受本版生成的规范 YAML，返回 valid、checks 和 errors。 |
 
-- 内置 16/48/80GB 目录为合成配置样例。`offline_verified` 在样例中只表示离线夹具已校验。实际部署须传入已核验的冻结模型清单，仅用 `api_key_env` 指定凭据引用。工具不读密钥、不解析 DNS、不探测服务。部署方还需核实内网域名解析和运行环境的代理设置。
+- 内置 16/48/80GB 目录为合成配置样例。`offline_verified` 在样例中只表示离线夹具已校验。实际部署须传入已核验的冻结模型清单。工具不读密钥、不解析 DNS、不探测服务。部署方还需核实内网域名解析和运行环境的代理设置。
+- 每条 `openai-completions` 路由的 `apiKeyEnv` 只保存环境变量名。同一路由共用模型声明的 `api_key_env`，名称冲突时拒绝导出，全部省略时使用 `AEROSHEET_LOCAL_LLM_API_KEY`。启动 DSH 前由宿主设置对应变量，免鉴权的本地服务也需提供非空占位值。
+- 锁版 `headless` 补丁在顶层按 ID 覆写 `llm-pi-ai`、`agent-default-model` 和 `skill-filesystem`。`insert` 仅新增 MCP 客户端，默认 ID 为 `mcp-aerosheet`。旧版全量插入的补丁需重新导出。
 - 接入包的 `governance_guard` 限定模型只做编排和解释。禁止改写确定性数值和审计结论。两条 Skill 都要求四级审计通过并获 L1 同版授权才能签发。仿真仅登记六态契约。
 - 校验原始包的签发策略和配置后，在部署副本中替换 `${AEROSHEET_PYTHON_BIN}` 和 `${WORKSPACE_ROOT}`，包括 Skill 目录。MCP 的 `expandTemplates=false`，宿主不会自动替换这两个部署变量。使用独立离线 Profile，如已有同 ID 节点应合并配置，避免重复插入。仅从 `skills/` 加载本项目的两个 Skill。
 - `dsh_tool_name` 保存完整命名空间，`dsh_public_name` 按锁定客户端对超过 64 字符的名称截断并加哈希。MCP 的 `tools/call` 始终使用原始工具名。
